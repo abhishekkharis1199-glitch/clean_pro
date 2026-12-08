@@ -173,16 +173,6 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className="landing-footer">
-        <Link className="footer-brand" to="/">CLEAN HOME</Link>
-        <span className="footer-tagline">A little help. A happier home.</span>
-        <nav className="footer-nav" aria-label="Footer navigation">
-          <a href="#services">Services</a>
-          <a href="#about-us">About us</a>
-          <a href="#cookie-settings">Cookie settings</a>
-        </nav>
-        <span className="footer-copyright">© 2026 CLEAN HOME</span>
-      </footer>
     </div>
   )
 }

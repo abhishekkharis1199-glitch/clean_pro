@@ -8,7 +8,6 @@ export default function MainLayout() {
   const [location, setLocation] = useState(() => searchParams.get('location') || 'Bengaluru')
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const isProviderSignup = pathname === '/provider/signup'
   const isLandingPage = pathname === '/'
 
   function handleLocationSearch(event: FormEvent<HTMLFormElement>) {
@@ -21,19 +20,13 @@ export default function MainLayout() {
   }
 
   return (
-    <div className={`app-shell${isLandingPage ? ' landing-app-shell' : ''}`}>
-      <header className={`site-header${isProviderSignup ? ' signup-site-header' : ''}${isLandingPage ? ' landing-site-header' : ''}`}>
+    <div className="app-shell landing-app-shell">
+      <header className="site-header landing-site-header">
         <Link className="brand" to="/" aria-label="CleanHome home">
-          {isLandingPage ? (
-            <>
-              <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-                <path d="M3 15 16 4l13 11M7 13v14h18V13M13 27v-9h6v9M11 14l5-4 5 4" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" />
-              </svg>
-              <span>CleanHome</span>
-            </>
-          ) : (
-            'CleanHome'
-          )}
+          <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M3 15 16 4l13 11M7 13v14h18V13M13 27v-9h6v9M11 14l5-4 5 4" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" />
+          </svg>
+          <span>CleanHome</span>
         </Link>
 
         <button
@@ -54,42 +47,26 @@ export default function MainLayout() {
           id="primary-navigation"
           aria-label="Main navigation"
         >
-          {isLandingPage ? (
-            <>
-              <a href="#services" onClick={() => setIsMenuOpen(false)}>Services</a>
-              <a href="#about-us" onClick={() => setIsMenuOpen(false)}>About Us</a>
-              <a href="#how-it-works" onClick={() => setIsMenuOpen(false)}>What We Do</a>
-              <Link to="/provider/signup" onClick={() => setIsMenuOpen(false)}>Become a Partner</Link>
-            </>
-          ) : (
-            <>
-              <Link to="/" onClick={() => setIsMenuOpen(false)}>Home</Link>
-              <Link to="/customer" onClick={() => setIsMenuOpen(false)}>Services</Link>
-              <Link to="/customer" onClick={() => setIsMenuOpen(false)}>Bookings</Link>
-              <Link to="/customer" onClick={() => setIsMenuOpen(false)}>Cleaners</Link>
-              <Link to="/customer" onClick={() => setIsMenuOpen(false)}>Profile</Link>
-            </>
-          )}
+          <Link to={isLandingPage ? '#services' : '/#services'} onClick={() => setIsMenuOpen(false)}>Services</Link>
+          <Link to={isLandingPage ? '#about-us' : '/#about-us'} onClick={() => setIsMenuOpen(false)}>About Us</Link>
+          <Link to={isLandingPage ? '#how-it-works' : '/#how-it-works'} onClick={() => setIsMenuOpen(false)}>What We Do</Link>
+          <Link to="/provider/signup" onClick={() => setIsMenuOpen(false)}>Become a Partner</Link>
         </nav>
 
         <div className="header-actions">
-          {isLandingPage ? (
-            <>
-              <button
-                className="landing-search-link"
-                type="button"
-                aria-label={isLocationSearchOpen ? 'Close location search' : 'Search by location'}
-                aria-expanded={isLocationSearchOpen}
-                aria-controls="header-location-search"
-                onClick={() => setIsLocationSearchOpen((open) => !open)}
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="10.8" cy="10.8" r="6.8" fill="none" stroke="currentColor" strokeWidth="2" />
-                  <path d="m16 16 4.5 4.5" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-                </svg>
-              </button>
-            </>
-          ) : null}
+          <button
+            className="landing-search-link"
+            type="button"
+            aria-label={isLocationSearchOpen ? 'Close location search' : 'Search by location'}
+            aria-expanded={isLocationSearchOpen}
+            aria-controls="header-location-search"
+            onClick={() => setIsLocationSearchOpen((open) => !open)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.8" cy="10.8" r="6.8" fill="none" stroke="currentColor" strokeWidth="2" />
+              <path d="m16 16 4.5 4.5" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
+            </svg>
+          </button>
           <button
             className="header-location-trigger"
             type="button"
@@ -131,7 +108,19 @@ export default function MainLayout() {
           </div>
         </div>
       </header>
-      <Outlet />
+      <div className="layout-content">
+        <Outlet />
+      </div>
+      <footer className="landing-footer">
+        <Link className="footer-brand" to="/">CLEAN HOME</Link>
+        <span className="footer-tagline">A little help. A happier home.</span>
+        <nav className="footer-nav" aria-label="Footer navigation">
+          <Link to="/#services">Services</Link>
+          <Link to="/#about-us">About us</Link>
+          <Link to="/#cookie-settings">Cookie settings</Link>
+        </nav>
+        <span className="footer-copyright">© 2026 CLEAN HOME</span>
+      </footer>
     </div>
   )
 }
