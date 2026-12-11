@@ -90,7 +90,8 @@ export default function LandingPage() {
               <Link
                 className="service-category"
                 key={category.value}
-                to={`/services/${category.value}`}
+                to="/register"
+                state={{ selectedService: category.value, selectedServiceName: category.name }}
               >
                 <img className="category-photo" src={category.image} alt={category.alt} loading="lazy" />
                 <span className="service-card-content">
@@ -112,7 +113,8 @@ export default function LandingPage() {
               <Link
                 className="service-category"
                 key={service.value}
-                to={`/services/${service.value}`}
+                to="/register"
+                state={{ selectedService: service.value, selectedServiceName: service.name }}
               >
                 <img
                   className="category-photo"
@@ -164,7 +166,7 @@ export default function LandingPage() {
             fits your day, and give your space the care it deserves.
           </p>
           <Link className="about-booking-link" to="/register">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
               <rect x="3.5" y="5" width="17" height="16" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
               <path d="M7.5 3v4M16.5 3v4M4 9.5h16M8 13h2m4 0h2m-8 4h2m4 0h2" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
             </svg>

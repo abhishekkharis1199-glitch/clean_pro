@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CleanPro — Provider Dashboard Prototype</title>
+<style>
+:root{--ink:#17383d;--muted:#718487;--teal:#126b70;--mint:#e2f4ee;--bg:#f3f7f6;--line:#e1eae8;--white:#fff;--red:#a84040}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px Inter,system-ui,Arial;color:var(--ink)}
+header{height:auto;min-height:68px;background:#fff;border-bottom:1px solid var(--line);padding:12px 4vw;display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.brand{font-weight:900;font-size:23px;color:var(--teal);letter-spacing:-1px}.brand span{color:#9acdbd}
+nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap}button,select,input{font:inherit}button{border:0;border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:650;background:#edf3f2;color:var(--ink)}button.primary{background:var(--teal);color:#fff}button.outline{background:white;border:1px solid var(--line)}
+select{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px;color:var(--ink)}
+main{max-width:1280px;margin:24px auto;padding:0 20px}.hidden{display:none!important}.muted{color:var(--muted)}.tag{display:inline-block;background:var(--mint);color:#17645b;border-radius:30px;padding:5px 9px;font-size:12px;font-weight:750}
+h1,h2,h3,p{margin-top:0}h1{font-size:27px;margin-bottom:7px}h2{font-size:21px}h3{font-size:16px;margin-bottom:12px}
+.layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px}.sidebar,.card{background:#fff;border:1px solid var(--line);border-radius:16px}.sidebar{padding:14px;height:max-content;position:sticky;top:86px}.sidebar .navitem{display:block;width:100%;text-align:left;margin:3px 0;background:transparent;padding:11px;border-radius:9px;font-weight:600}.sidebar .navitem.active,.sidebar .navitem:hover{background:var(--mint);color:var(--teal)}
+.content{min-width:0}.topline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}.card{padding:18px;box-shadow:0 5px 18px #15343a08}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-bottom:16px}.stat{font-size:27px;font-weight:850;margin:7px 0}.statlabel{font-size:13px;color:var(--muted)}.grid2{display:grid;grid-template-columns:1.2fr .8fr;gap:15px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}.panel{display:none}.panel.active{display:block}.sectionhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 15px}
+.request{border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}.requesthead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.request p{margin:7px 0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.pill{background:#f0f5f4;border-radius:9px;padding:5px 8px;font-size:12px}.field{margin:12px 0}.field label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px}.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;background:#fff;color:var(--ink)}.field textarea{min-height:75px}.row{display:flex;gap:12px}.row>*{flex:1}.actionlink{display:inline-block;text-decoration:none;border-radius:10px;padding:10px 14px;font-weight:650;background:#edf3f2;color:var(--ink);margin:4px 5px 4px 0}.actionlink.primary{background:var(--teal);color:#fff}.notice{background:#fff6e8;color:#75541d;padding:12px;border-radius:10px;font-size:13px;margin:12px 0}.success{background:#e8f6ef;color:#23674d}.table{width:100%;border-collapse:collapse;font-size:14px}.table th,.table td{text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)}.table th{color:var(--muted);font-size:12px}.switchline{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);gap:10px}.rating{font-size:20px;font-weight:800}.empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.sidebar{position:static;display:flex;overflow:auto;gap:4px}.sidebar .navitem{white-space:nowrap;width:auto}.stats{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}}
+@media(max-width:520px){main{padding:0 12px}.stats,.grid3{grid-template-columns:1fr 1fr}.row{display:block}.row>*{margin-bottom:8px}.table{font-size:12px}.table th,.table td{padding:9px 5px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand">CLEAN<span>PRO</span></div>
+ <nav><label for="role" class="muted">Preview role</label><select id="role" onchange="switchRole(this.value)"><option value="provider">Provider dashboard</option><option value="customer">Customer view</option><option value="admin">Admin view</option></select><button class="outline" onclick="alert('Demo prototype: sign-in is not connected.')">Sign in</button></nav>
+</header>
+<main>
+<section id="provider">
+ <div class="topline"><div><span class="tag">SERVICE PROVIDER PORTAL</span><h1>Good morning, BrightNest Team</h1><p class="muted">Manage your services, bookings, schedule and earnings in one place.</p></div><button class="primary" onclick="providerTab('requests')">View new requests</button></div>
+ <div class="layout">
+  <aside class="sidebar">
+   <button class="navitem active" data-tab="overview" onclick="providerTab('overview')">▦ &nbsp;Overview</button>
+   <button class="navitem" data-tab="requests" onclick="providerTab('requests')">✉ &nbsp;Booking requests <span class="tag">3</span></button>
+   <button class="navitem" data-tab="jobs" onclick="providerTab('jobs')">▣ &nbsp;My jobs</button>
+   <button class="navitem" data-tab="services" onclick="providerTab('services')">⌂ &nbsp;Services & pricing</button>
+   <button class="navitem" data-tab="availability" onclick="providerTab('availability')">◷ &nbsp;Availability & area</button>
+   <button class="navitem" data-tab="earnings" onclick="providerTab('earnings')">₹ &nbsp;Earnings & payouts</button>
+   <button class="navitem" data-tab="reviews" onclick="providerTab('reviews')">★ &nbsp;Reviews & ratings</button>
+   <button class="navitem" data-tab="profile" onclick="providerTab('profile')">♙ &nbsp;Business profile</button>
+   <button class="navitem" data-tab="support" onclick="providerTab('support')">? &nbsp;Help & support</button>
+  </aside>
+  <div class="content">
+   <div id="panel-overview" class="panel active">
+    <div class="stats">
+     <div class="card"><div class="statlabel">Today's earnings</div><div class="stat">₹2,450</div><small class="muted">Illustrative demo</small></div>
+     <div class="card"><div class="statlabel">Jobs this month</div><div class="stat">28</div><small class="muted">6 completed this week</small></div>
+     <div class="card"><div class="statlabel">New requests</div><div class="stat">3</div><small class="muted">Awaiting your response</small></div>
+     <div class="card"><div class="statlabel">Average rating</div><div class="stat">4.8 ★</div><small class="muted">126 customer reviews</small></div>
+    </div>
+    <div class="grid2">
+     <div class="card"><div class="sectionhead"><h3>Upcoming bookings</h3><button class="outline" onclick="providerTab('jobs')">All jobs</button></div>
+      <div class="request"><div class="requesthead"><b>Full home cleaning · CP-2041</b><span class="tag">Accepted</span></div><p class="muted">Today · 2:00 PM–5:00 PM · 2 BHK</p><b>Estimated payout: ₹1,250</b></div>
+      <div class="request"><div class="requesthead"><b>Bathroom cleaning · CP-2045</b><span class="tag">Scheduled</span></div><p class="muted">Tomorrow · 10:00 AM · 2 bathrooms</p><b>Estimated payout: ₹650</b></div>
+     </div>
+     <div class="card"><h3>Quick actions</h3><div class="actions"><a class="actionlink primary" href="provider-requests.html">Review requests →</a><a class="actionlink" href="provider-availability.html">Update availability →</a><a class="actionlink" href="provider-services.html">Edit services & prices →</a><a class="actionlink" href="provider-payouts.html">View payout details →</a></div><div class="notice">Keep your availability and service area up to date to receive relevant booking requests.</div></div>
+    </div>
+   </div>
+   <div id="panel-requests" class="panel">
+    <div class="sectionhead"><div><h2>Booking requests</h2><p class="muted">Review each request and accept or decline based on your schedule.</p></div><span class="tag">3 awaiting response</span></div>
+    <div class="request" id="req1"><div class="requesthead"><h3>Full home cleaning <span class="pill">New</span></h3><b>₹1,250 estimated payout</b></div><p class="muted">Request CP-2051 · Today, 2 PM–5 PM · 2 BHK · Approx. 4.2 km away</p><p>Customer note: Please focus on kitchen and two bathrooms.</p><div class="notice">Customer's full address and contact details are shared only after you accept the booking.</div><div class="actions"><button class="primary" onclick="acceptRequest('req1')">Accept booking</button><button class="outline" onclick="declineRequest('req1')">Decline</button></div></div>
+    <div class="request" id="req2"><div class="requesthead"><h3>Bathroom deep cleaning <span class="pill">New</span></h3><b>₹550 estimated payout</b></div><p class="muted">Request CP-2052 · Tomorrow, 9 AM–11 AM · 2 bathrooms · Approx. 2.5 km away</p><p>Customer note: Hard-water stain removal required.</p><div class="actions"><button class="primary" onclick="acceptRequest('req2')">Accept booking</button><button class="outline" onclick="declineRequest('req2')">Decline</button></div></div>
+    <div class="request" id="req3"><div class="requesthead"><h3>Sofa & upholstery <span class="pill">New</span></h3><b>₹800 estimated payout</b></div><p class="muted">Request CP-2053 · Friday, 1 PM–3 PM · 5-seater sofa · Approx. 6 km away</p><div class="actions"><button class="primary" onclick="acceptRequest('req3')">Accept booking</button><button class="outline" onclick="declineRequest('req3')">Decline</button></div></div>
+   </div>
+   <div id="panel-jobs" class="panel">
+    <div class="sectionhead"><div><h2>My jobs</h2><p class="muted">Track accepted bookings and update their progress.</p></div><select id="jobFilter" onchange="filterJobs()"><option value="all">All jobs</option><option value="upcoming">Upcoming</option><option value="active">In progress</option><option value="completed">Completed</option></select></div>
+    <div class="card"><table class="table" id="jobsTable"><thead><tr><th>Booking</th><th>Schedule</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead><tbody>
+     <tr data-kind="upcoming"><td>CP-2041<br><small>Full home cleaning</small></td><td>Today, 2 PM</td><td>₹1,250</td><td><span class="tag">Accepted</span></td><td><button onclick="updateJob(this)">Update</button></td></tr>
+     <tr data-kind="active"><td>CP-2038<br><small>Kitchen cleaning</small></td><td>Today, 11 AM</td><td>₹700</td><td><span class="tag">In progress</span></td><td><button onclick="updateJob(this)">Update</button></td></tr>
+     <tr data-kind="completed"><td>CP-2032<br><small>Bathroom cleaning</small></td><td>Yesterday</td><td>₹550</td><td><span class="tag success">Completed</span></td><td>View details</td></tr>
+    </tbody></table></div>
+    <div class="notice">Typical job stages: Accepted → On the way → Arrived → Service in progress → Completed.</div>
+   </div>
+   <div id="panel-services" class="panel">
+    <div class="sectionhead"><div><h2>Services & pricing</h2><p class="muted">Choose which services your business offers and set your starting prices.</p></div><button class="primary" onclick="alert('Demo: service changes saved.')">Save changes</button></div>
+    <div class="card">
+     <div class="switchline"><div><b>Full home cleaning</b><div class="muted">Starting price</div></div><div><input type="number" value="1499" aria-label="Full home cleaning price"> <input type="checkbox" checked aria-label="Offer full home cleaning"></div></div>
+     <div class="switchline"><div><b>Bathroom deep cleaning</b><div class="muted">Starting price</div></div><div><input type="number" value="499" aria-label="Bathroom cleaning price"> <input type="checkbox" checked aria-label="Offer bathroom cleaning"></div></div>
+     <div class="switchline"><div><b>Kitchen cleaning</b><div class="muted">Starting price</div></div><div><input type="number" value="699" aria-label="Kitchen cleaning price"> <input type="checkbox" checked aria-label="Offer kitchen cleaning"></div></div>
+     <div class="switchline"><div><b>Sofa & upholstery</b><div class="muted">Starting price</div></div><div><input type="number" value="799" aria-label="Sofa cleaning price"> <input type="checkbox" checked aria-label="Offer sofa cleaning"></div></div>
+     <div class="switchline"><div><b>Office cleaning</b><div class="muted">Quote required</div></div><div><input type="checkbox" aria-label="Offer office cleaning"></div></div>
+    </div><p class="muted">Prices shown are sample values for the prototype. Final pricing can depend on property size and job requirements.</p>
+   </div>
+   <div id="panel-availability" class="panel">
+    <div class="sectionhead"><div><h2>Availability & service area</h2><p class="muted">Control when and where customers can send requests.</p></div></div>
+    <div class="grid2"><div class="card"><h3>Availability status</h3><div class="switchline"><b>Accepting new bookings</b><label><input type="checkbox" checked> Online</label></div><h3 style="margin-top:18px">Working days</h3><div class="field"><label>Days</label><select multiple size="5"><option selected>Monday</option><option selected>Tuesday</option><option selected>Wednesday</option><option selected>Thursday</option><option selected>Friday</option><option>Saturday</option><option>Sunday</option></select></div><div class="row"><div class="field"><label>From</label><input type="time" value="09:00"></div><div class="field"><label>To</label><input type="time" value="18:00"></div></div></div>
+     <div class="card"><h3>Service area</h3><div class="field"><label>Base location</label><input value="Ernakulam, Kerala" placeholder="Enter your base location"></div><div class="field"><label>Maximum travel radius</label><select><option>5 km</option><option selected>10 km</option><option>15 km</option><option>20 km</option><option>25 km</option></select></div><div class="notice">Only show customer requests that fall within your selected service area.</div><button class="primary" onclick="alert('Demo: availability saved.')">Save availability</button></div></div>
+   </div>
+   <div id="panel-earnings" class="panel">
+    <div class="sectionhead"><div><h2>Earnings & payouts</h2><p class="muted">Understand your earnings, platform fees and payout status.</p></div><button class="outline" onclick="alert('Demo payout statement downloaded.')">Download statement</button></div>
+    <div class="stats"><div class="card"><div class="statlabel">Available balance</div><div class="stat">₹8,450</div></div><div class="card"><div class="statlabel">This month</div><div class="stat">₹24,800</div></div><div class="card"><div class="statlabel">Pending payout</div><div class="stat">₹2,100</div></div><div class="card"><div class="statlabel">Platform fee</div><div class="stat">10%</div></div></div>
+    <div class="card"><h3>Recent transactions</h3><table class="table"><thead><tr><th>Date</th><th>Booking</th><th>Gross</th><th>Platform fee</th><th>Your payout</th></tr></thead><tbody><tr><td>Today</td><td>CP-2041</td><td>₹1,400</td><td>₹140</td><td><b>₹1,260</b></td></tr><tr><td>Yesterday</td><td>CP-2032</td><td>₹610</td><td>₹61</td><td><b>₹549</b></td></tr><tr><td>2 Dec</td><td>CP-2028</td><td>₹900</td><td>₹90</td><td><b>₹810</b></td></tr></tbody></table><div class="field"><label>Bank account / UPI payout details</label><input placeholder="Add or update payout details"></div><button class="primary" onclick="alert('Demo: payout details saved.')">Save payout details</button></div>
+   </div>
+   <div id="panel-reviews" class="panel">
+    <div class="sectionhead"><div><h2>Reviews & ratings</h2><p class="muted">This page is for the provider to read feedback customers have left about their service.</p></div><div class="rating">4.8 ★</div></div>
+    <div class="grid3"><div class="card"><div class="stat">4.8/5</div><small class="muted">Average rating</small></div><div class="card"><div class="stat">126</div><small class="muted">Total reviews</small></div><div class="card"><div class="stat">92%</div><small class="muted">5-star ratings</small></div></div>
+    <div class="card" style="margin-top:14px"><h3>Recent customer feedback</h3><div class="request"><b>★★★★★ &nbsp; Anjali K.</b><p class="muted">“The team arrived on time and did a thorough job. Very professional.”</p><small class="muted">Full home cleaning · 3 Dec</small></div><div class="request"><b>★★★★☆ &nbsp; Rahul M.</b><p class="muted">“Good service and friendly staff. Kitchen was spotless.”</p><small class="muted">Kitchen cleaning · 1 Dec</small></div><div class="request"><b>★★★★★ &nbsp; Meera S.</b><p class="muted">“Excellent experience. Would book again.”</p><small class="muted">Bathroom cleaning · 29 Nov</small></div></div>
+   </div>
+   <div id="panel-profile" class="panel">
+    <div class="sectionhead"><div><h2>Business profile & verification</h2><p class="muted">Maintain your business information and verification documents.</p></div><span class="tag">Verification pending</span></div>
+    <div class="grid2"><div class="card"><h3>Business information</h3><div class="field"><label>Business / provider name</label><input value="BrightNest Cleaning"></div><div class="field"><label>Contact person</label><input value="Arun Kumar"></div><div class="field"><label>Phone number</label><input value="+91 98XXX XXXXX"></div><div class="field"><label>Email</label><input value="brightnest@example.com"></div><div class="field"><label>Business description</label><textarea>Professional home and deep cleaning services.</textarea></div><button class="primary" onclick="alert('Demo: profile saved.')">Save profile</button></div>
+     <div class="card"><h3>Verification checklist</h3><div class="switchline"><span>Mobile number</span><span class="tag success">Verified</span></div><div class="switchline"><span>Email address</span><span class="tag success">Verified</span></div><div class="switchline"><span>Identity proof</span><span class="tag">Upload required</span></div><div class="switchline"><span>Business address proof</span><span class="tag">Upload required</span></div><div class="switchline"><span>Bank details</span><span class="tag">Pending</span></div><div class="notice">Provider verification should be completed before accepting live customer bookings.</div><button class="outline" onclick="alert('Demo: document upload would open here.')">Upload documents</button></div></div>
+   </div>
+   <div id="panel-support" class="panel">
+    <div class="sectionhead"><div><h2>Help & support</h2><p class="muted">Get help with bookings, payments, verification or your account.</p></div></div>
+    <div class="grid2"><div class="card"><h3>Common help topics</h3><p>• How booking requests work</p><p>• Updating job status</p><p>• Payout timelines and platform fees</p><p>• Verification and document requirements</p><p>• Cancellation and dispute handling</p></div><div class="card"><h3>Raise a support request</h3><div class="field"><label>Issue category</label><select><option>Booking issue</option><option>Payment / payout</option><option>Verification</option><option>Account issue</option></select></div><div class="field"><label>Describe the issue</label><textarea placeholder="Tell us how we can help"></textarea></div><button class="primary" onclick="alert('Demo support ticket submitted.')">Submit ticket</button></div></div>
+   </div>
+  </div>
+ </div>
+</section>
+<section id="customer" class="hidden"><div class="card"><span class="tag">CUSTOMER VIEW</span><h1>Customer home</h1><p>Customer booking and service discovery screen placeholder. Select Provider dashboard from the role menu to return.</p></div></section>
+<section id="admin" class="hidden"><div class="card"><span class="tag">ADMIN VIEW</span><h1>Admin console</h1><p>Admin marketplace management screen placeholder. Select Provider dashboard from the role menu to return.</p></div></section>
+</main>
+<script>
+function switchRole(role){document.querySelectorAll('main>section').forEach(s=>s.classList.add('hidden'));document.getElementById(role).classList.remove('hidden');}
+function providerTab(tab){document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));document.getElementById('panel-'+tab).classList.add('active');document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));}
+function acceptRequest(id){const el=document.getElementById(id);el.innerHTML='<div class="requesthead"><b>Booking accepted</b><span class="tag success">Accepted</span></div><p class="muted">The customer address and contact details are now available in the job details.</p><button class="outline" onclick="providerTab('jobs')">Go to My Jobs</button>';}
+function declineRequest(id){document.getElementById(id).innerHTML='<p class="muted">You declined this request.</p>';}
+function filterJobs(){const v=document.getElementById('jobFilter').value;document.querySelectorAll('#jobsTable tbody tr').forEach(r=>r.style.display=(v==='all'||r.dataset.kind===v)?'':'none');}
+function updateJob(btn){const row=btn.closest('tr');const status=prompt('Enter new status: On the way, Arrived, In progress, Completed');if(status){row.cells[3].textContent=status;}}
+</script>
+</body></html>

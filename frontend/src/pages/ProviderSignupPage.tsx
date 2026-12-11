@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type DragEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { saveSession, signup, uploadProviderDocuments } from '../services/authApi'
 
 const steps = ['Your details', 'Business', 'Verification']
 const demoOtp = '123456'
@@ -32,6 +33,8 @@ export default function ProviderSignupPage() {
   const [mobile, setMobile] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [dateOfBirth, setDateOfBirth] = useState('')
   const [otp, setOtp] = useState('')
   const [otpSent, setOtpSent] = useState(false)
   const [otpVerified, setOtpVerified] = useState(false)
@@ -70,7 +73,7 @@ export default function ProviderSignupPage() {
   const continueStep = () => {
     setError('')
     if (step === 0) {
-      if (!fullName.trim() || !mobile.trim() || !email.trim() || !password) {
+      if (!fullName.trim() || !mobile.trim() || !email.trim() || !password || !confirmPassword || !dateOfBirth) {
         setError('Complete all fields to continue.')
         return
       }
@@ -84,6 +87,10 @@ export default function ProviderSignupPage() {
       }
       if (password.length < 8) {
         setError('Use a password with at least 8 characters.')
+        return
+      }
+      if (password !== confirmPassword) {
+        setError('Passwords do not match.')
         return
       }
       if (!otpVerified) {
@@ -145,14 +152,46 @@ export default function ProviderSignupPage() {
     setError('')
   }
 
-  const submitApplication = () => {
+  const submitApplication = async () => {
     if (!kycDocument) {
       setError('Upload a KYC document to submit your application.')
       return
     }
 
-    setError('')
-    setIsSubmitted(true)
+    const nameParts = fullName.trim().split(/\s+/)
+    const firstName = nameParts.shift() || ''
+    const lastName = nameParts.join(' ') || firstName
+
+    try {
+      setError('')
+      const response = await signup({
+        firstName,
+        lastName,
+        dateOfBirth,
+        email,
+        phone: mobile,
+        password,
+        confirmPassword,
+        role: 'provider',
+        provider: {
+          businessName,
+          serviceCategory: category,
+          customServiceCategory: isCustomCategory ? customCategory : undefined,
+          teamSize: Number(teamSize),
+        },
+      })
+
+      await uploadProviderDocuments(
+        response.accessToken,
+        kycDocument,
+        profilePhoto,
+      )
+
+      saveSession(response)
+      setIsSubmitted(true)
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Provider application could not be submitted.')
+    }
   }
 
   return (
@@ -242,6 +281,20 @@ export default function ProviderSignupPage() {
                 <label>
                   Password
                   <input autoComplete="new-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" />
+                </label>
+                <label>
+                  Confirm password
+                  <input autoComplete="new-password" type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Repeat your password" />
+                </label>
+                <label>
+                  Date of birth
+                  <input
+                    type="date"
+                    value={dateOfBirth}
+                    onChange={(event) => setDateOfBirth(event.target.value)}
+                    max={new Date().toISOString().split('T')[0]}
+                    required
+                  />
                 </label>
               </div>
               {error && <p className="form-error" key={error} role="alert">{error}</p>}

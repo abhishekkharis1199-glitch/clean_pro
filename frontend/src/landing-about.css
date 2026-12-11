@@ -1,0 +1,16 @@
+/* Landing page How It Works and About sections */
+.landing-kicker{color:#267345;font-size:.68rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.how-it-works-section{padding:76px clamp(24px,6vw,90px);background:#f4f7f1}
+.how-it-works-inner{max-width:1280px;margin:0 auto;display:grid;grid-template-columns:.75fr 1.25fr;align-items:center;gap:70px}
+.how-it-works-heading h2{margin:10px 0 0;color:#15372d;font-size:clamp(2.1rem,4vw,3.8rem);line-height:1.02;letter-spacing:-.06em}
+.booking-steps{margin:0;padding:0;display:grid;list-style:none;border-top:1px solid #dce5da}
+.booking-steps li{min-height:88px;display:grid;grid-template-columns:60px 1fr 30px;align-items:center;gap:12px;border-bottom:1px solid #dce5da;color:#15372d}
+.booking-steps li>span:first-child{color:#779081;font-size:.78rem;font-weight:800}
+.booking-steps strong{font-size:clamp(1rem,2vw,1.35rem)}
+.step-check{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:#dcebdd;color:#267345}
+.about-cleanhome{min-height:440px;padding:76px clamp(24px,6vw,90px);background:#fff}
+.about-cleanhome h2{max-width:860px;margin:12px 0 18px;color:#15372d;font-size:clamp(2.3rem,5vw,4.8rem);line-height:1;letter-spacing:-.065em}
+.about-cleanhome h2 span{color:#267345}.about-cleanhome p{max-width:760px;color:#66766d;line-height:1.7}
+.about-booking-link{width:fit-content;margin-top:26px;display:inline-flex;align-items:center;gap:10px;color:#267345;font-weight:800;text-decoration:none}
+.about-booking-link svg{width:24px;height:24px;flex:0 0 24px}
+@media(max-width:720px){.how-it-works-inner{grid-template-columns:1fr;gap:24px}.how-it-works-section,.about-cleanhome{padding:48px 20px}.booking-steps li{grid-template-columns:42px 1fr 28px}}
