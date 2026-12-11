@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CleanPro — Update availability</title><style>
+:root{--ink:#17383d;--muted:#718487;--teal:#126b70;--mint:#e2f4ee;--bg:#f3f7f6;--line:#e1eae8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px Inter,system-ui,Arial;color:var(--ink)}
+header{background:#fff;padding:16px 4vw;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-weight:900;font-size:22px;color:var(--teal)}.brand span{color:#9acdbd}
+main{max-width:950px;margin:30px auto;padding:0 18px}.card{background:#fff;border:1px solid var(--line);border-radius:15px;padding:20px;margin:15px 0}
+h1{font-size:28px;margin:8px 0}h2{font-size:18px}.muted{color:var(--muted)}.tag{background:var(--mint);color:#17645b;padding:5px 9px;border-radius:20px;font-size:12px;font-weight:700}
+button,.back{border:0;border-radius:9px;padding:10px 14px;background:#edf3f2;color:var(--ink);font:inherit;font-weight:650;cursor:pointer;text-decoration:none;display:inline-block}
+button.primary{background:var(--teal);color:#fff}.field{margin:14px 0}.field label{display:block;color:var(--muted);font-size:12px;font-weight:700;margin-bottom:6px}
+input,select{padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;max-width:100%}
+.request{background:#fff;border:1px solid var(--line);padding:16px;border-radius:12px;margin:12px 0}.row{display:flex;gap:14px}.row>*{flex:1}
+.switchline{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.stat{font-size:25px;font-weight:800;margin-top:8px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:11px 7px;border-bottom:1px solid var(--line)}
+@media(max-width:650px){.stats{grid-template-columns:repeat(2,1fr)}.row{display:block}.switchline{flex-wrap:wrap}}
+</style></head><body>
+<header><div class="brand">CLEAN<span>PRO</span> · PROVIDER</div><a class="back" href="CleanPro_Provider_Dashboard_Prototype.html">← Back to provider dashboard</a></header>
+<main><span class="tag">PROVIDER PORTAL</span><h1>Update availability</h1><p class="muted">Choose when you work and the locations where you are willing to accept jobs.</p>
+<div class="card"><h2>Availability status</h2><label><input type="checkbox" checked> Online — accepting new bookings</label><div class="field"><label>Working days</label><select multiple size="7"><option selected>Monday</option><option selected>Tuesday</option><option selected>Wednesday</option><option selected>Thursday</option><option selected>Friday</option><option>Saturday</option><option>Sunday</option></select></div><div class="row"><div class="field"><label>Start time</label><input type="time" value="09:00"></div><div class="field"><label>End time</label><input type="time" value="18:00"></div></div></div>
+<div class="card"><h2>Service area</h2><div class="field"><label>Base location</label><input value="Ernakulam, Kerala"></div><div class="field"><label>Maximum service radius</label><select><option>5 km</option><option selected>10 km</option><option>15 km</option><option>20 km</option><option>25 km</option></select></div><button class="primary" onclick="alert('Availability saved (demo).')">Save availability</button></div>
+</main></body></html>

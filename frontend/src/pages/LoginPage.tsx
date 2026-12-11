@@ -1,13 +1,36 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { login, saveSession } from '../services/authApi'
 
 export default function LoginPage() {
+  const navigate = useNavigate()
   const [showPassword, setShowPassword] = useState(false)
   const [formMessage, setFormMessage] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setFormMessage('Sign-in is a demo flow and is not connected to an account service yet.')
+    setFormMessage('')
+
+    const form = new FormData(event.currentTarget)
+
+    try {
+      setIsLoading(true)
+      const response = await login({
+        email: String(form.get('username') || ''),
+        password: String(form.get('password') || ''),
+      })
+
+      saveSession(response)
+
+      if (response.user.role === 'admin') navigate('/admin')
+      else if (response.user.role === 'provider') navigate('/provider')
+      else navigate('/customer/home')
+    } catch (error) {
+      setFormMessage(error instanceof Error ? error.message : 'Sign-in failed')
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (
@@ -84,11 +107,13 @@ export default function LoginPage() {
             <button
               className="customer-login-forgot"
               type="button"
-              onClick={() => setFormMessage('Password reset is not available in this demo yet.')}
+              onClick={() => navigate('/forgot-password')}
             >
               Forgot password?
             </button>
-            <button className="customer-signup-submit" type="submit">Sign in</button>
+            <button className="customer-signup-submit" type="submit" disabled={isLoading}>
+              {isLoading ? 'Signing in...' : 'Sign in'}
+            </button>
           </form>
 
           <div className="customer-signup-divider"><span>Or sign in with</span></div>
