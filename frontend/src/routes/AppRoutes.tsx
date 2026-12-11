@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import {
 import MainLayout from '../layouts/MainLayout'
 import LandingPage from '../pages/LandingPage'
 import LoginPage from '../pages/LoginPage'
@@ -10,17 +10,12 @@ import ServiceProvidersPage from '../pages/ServiceProvidersPage'
 import ProviderPortalPage from '../pages/ProviderPortalPage'
 import ForgotPasswordPage from '../pages/ForgotPasswordPage'
 import ResetPasswordPage from '../pages/ResetPasswordPage'
-import CustomerHomePage from '../pages/CustomerHomePage'
 
 export default function AppRoutes() {
-  const savedLocation = localStorage.getItem('cleanpro_location')
-  const rootDestination = savedLocation ? '/home' : '/location'
-
   return (
     <Routes>
       <Route element={<MainLayout />}>
-        <Route path="/" element={<Navigate to={rootDestination} replace />} />
-        <Route path="/location" element={<LandingPage />} />
+        <Route path="/" element={<Navigate to="/home" replace />} />
         <Route path="/home" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
@@ -28,7 +23,7 @@ export default function AppRoutes() {
         <Route path="/services/:service" element={<ServiceProvidersPage />} />
         <Route path="/services/:service/:providerId" element={<ServiceProvidersPage />} />
         <Route path="/customer" element={<CustomerDashboardPage />} />
-        <Route path="/customer/home" element={<CustomerHomePage />} />
+        <Route path="/customer/home" element={<CustomerDashboardPage />} />
         <Route path="/provider" element={<ProviderPortalPage />} />
         <Route path="/provider/requests" element={<ProviderPortalPage />} />
         <Route path="/provider/jobs" element={<ProviderPortalPage />} />

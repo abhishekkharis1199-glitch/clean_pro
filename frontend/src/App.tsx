@@ -6,8 +6,6 @@ import './landing-about.css'
 import './footer.css'
 import './landing-navigation.css'
 import './auth-pages.css'
-import './customer-home.css'
-import './location.css'
 
 function App() {
   return (

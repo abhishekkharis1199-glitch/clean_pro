@@ -2795,18 +2795,18 @@
   text-align: right;
 }
 
-.location-modal-backdrop {
-  position: fixed;
-  z-index: 1000;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(24, 46, 38, .48);
-  backdrop-filter: blur(8px);
-}
-.location-modal {
-  width: min
+@media (max-width: 900px) {
+  .main-nav {
+    gap: 14px;
+  }
+
+  .main-nav a,
+  .sign-in-link {
+    font-size: 0.78rem;
+  }
+
+  .provider-dashboard-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(290px, 0.85fr);
     gap: 13px;
   }
 

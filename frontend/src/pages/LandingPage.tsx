@@ -1,7 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { allHomeServices } from '../data/serviceCatalog'
-import { fetchCatalogServices } from '../services/catalogApi'
+import { allHomeServices, featuredServices } from '../data/serviceCatalog'
+
+const visibleServices = featuredServices.slice(0, 5)
+const moreServices = allHomeServices.slice(visibleServices.length)
+
+const benefits = [
+  { label: 'Trusted Professionals', icon: 'shield' },
+  { label: 'Instant Booking', icon: 'star' },
+  { label: 'Transparent Pricing', icon: 'clock' },
+  { label: '24/7 Support', icon: 'support' },
+]
 
 function CategoryIcon({ name }: { name: string }) {
   if (name === 'shield') {
@@ -36,37 +45,6 @@ function CategoryIcon({ name }: { name: string }) {
 
 export default function LandingPage() {
   const [showAdditionalServices, setShowAdditionalServices] = useState(false)
-  const [catalogServices, setCatalogServices] = useState<typeof allHomeServices>([])
-
-  useEffect(() => {
-    const loadServices = async (location?: string) => {
-      try {
-        const services = await fetchCatalogServices(location)
-        setCatalogServices(services)
-      } catch {
-        setCatalogServices([])
-      }
-    }
-
-    const initialLocation = localStorage.getItem('cleanpro_location') || undefined
-    loadServices(initialLocation)
-    const handleLocationChange = (event: Event) => {
-      const customEvent = event as CustomEvent<string>
-      loadServices(customEvent.detail)
-    }
-    window.addEventListener('cleanpro-location-changed', handleLocationChange)
-    return () => window.removeEventListener('cleanpro-location-changed', handleLocationChange)
-  }, [])
-
-  const visibleServices = catalogServices.slice(0, 5)
-  const moreServices = catalogServices.slice(5)
-
-  const benefits = [
-    { label: 'Trusted Professionals', icon: 'shield' },
-    { label: 'Instant Booking', icon: 'star' },
-    { label: 'Transparent Pricing', icon: 'clock' },
-    { label: '24/7 Support', icon: 'support' },
-  ]
 
   return (
     <div className="landing-page">
@@ -107,32 +85,25 @@ export default function LandingPage() {
               {showAdditionalServices ? 'Show Less' : 'See All'}
             </button>
           </div>
-          {catalogServices.length > 0 ? (
-            <div className="service-categories" aria-label="Featured home services">
-              {visibleServices.map((category) => (
-                <Link
-                  className="service-category"
-                  key={category.value}
-                  to="/register"
-                  state={{ selectedService: category.value, selectedServiceName: category.name }}
-                >
-                  <img className="category-photo" src={category.image} alt={category.alt} loading="lazy" />
-                  <span className="service-card-content">
-                    <strong className="service-card-title">{category.name}</strong>
-                    <span className="service-card-description">{category.description}</span>
-                    <span className="service-card-footer">
-                      <span><small>Starting from</small><strong>{category.rate}</strong></span>
-                    </span>
+          <div className="service-categories" aria-label="Featured home services">
+            {visibleServices.map((category) => (
+              <Link
+                className="service-category"
+                key={category.value}
+                to="/register"
+                state={{ selectedService: category.value, selectedServiceName: category.name }}
+              >
+                <img className="category-photo" src={category.image} alt={category.alt} loading="lazy" />
+                <span className="service-card-content">
+                  <strong className="service-card-title">{category.name}</strong>
+                  <span className="service-card-description">{category.description}</span>
+                  <span className="service-card-footer">
+                    <span><small>Starting from</small><strong>{category.rate}</strong></span>
                   </span>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <div className="no-services-message">
-              <h3>Sorry, we are not available in this location yet.</h3>
-              <p>Try another city, area, or PIN code.</p>
-            </div>
-          )}
+                </span>
+              </Link>
+            ))}
+          </div>
           <div
             className="additional-services"
             id="additional-services"

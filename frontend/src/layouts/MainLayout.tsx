@@ -5,47 +5,19 @@ export default function MainLayout() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isLocationSearchOpen, setIsLocationSearchOpen] = useState(false)
   const [searchParams] = useSearchParams()
-  const [location, setLocation] = useState(() =>
-    searchParams.get('location') ||
-    localStorage.getItem('cleanpro_location') ||
-    'Bengaluru'
-  )
+  const [location, setLocation] = useState(() => searchParams.get('location') || 'Bengaluru')
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const isLandingPage = pathname === '/' || pathname === '/home'
   const [activeSection, setActiveSection] = useState('')
-  const [locationStatus, setLocationStatus] = useState<'idle' | 'detecting' | 'error'>('idle')
-  const [locationModalOpen, setLocationModalOpen] = useState(() => {
-    const savedLocation = localStorage.getItem('cleanpro_location')
-    const currentPath = window.location.pathname
-    return currentPath === '/location' || ((currentPath === '/' || currentPath === '/home') && !savedLocation)
-  })
-  const [locationQuery, setLocationQuery] = useState('')
-  const [locationSuggestions, setLocationSuggestions] = useState<Array<{ label: string; pin: string }>>([])
 
-  async function handleLocationSearch(event: FormEvent<HTMLFormElement>) {
+  function handleLocationSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const query = (locationQuery || location).trim()
+    const query = location.trim()
     if (!query) return
-
-    setLocationStatus('detecting')
-    try {
-      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(query)}&countrycodes=in&addressdetails=1&limit=5`)
-      const results = await response.json()
-      if (!results.length) {
-        setLocationStatus('error')
-        return
-      }
-      const address = results[0]?.address || {}
-      const area = address.suburb || address.neighbourhood || address.city_district
-      const city = address.city || address.town || address.village || address.county
-      const state = address.state
-      const pin = address.postcode
-      const resolved = [area, city, state].filter((part, index, parts) => part && parts.indexOf(part) === index).join(', ')
-      saveLocation(pin ? `${resolved || query} — ${pin}` : resolved || query)
-    } catch {
-      setLocationStatus('error')
-    }
+    setLocation(query)
+    setIsLocationSearchOpen(false)
+    navigate(`/customer?location=${encodeURIComponent(query)}`)
   }
 
   useEffect(() => {
@@ -101,117 +73,8 @@ export default function MainLayout() {
 
   const isAuthPage = pathname === '/login' || pathname === '/register' || pathname === '/forgot-password' || pathname === '/reset-password'
 
-  function saveLocation(nextLocation: string) {
-    const cleanLocation = nextLocation.trim()
-    if (!cleanLocation) return
-    setLocation(cleanLocation)
-    localStorage.setItem('cleanpro_location', cleanLocation)
-    window.dispatchEvent(new CustomEvent('cleanpro-location-changed', { detail: cleanLocation }))
-    setLocationModalOpen(false)
-    setIsLocationSearchOpen(false)
-    setLocationStatus('idle')
-    if (window.location.pathname === '/location') {
-      navigate('/home', { replace: true })
-    }
-  }
-
-  async function useCurrentLocation() {
-    if (!navigator.geolocation) {
-      setLocationStatus('error')
-      return
-    }
-
-    setLocationStatus('detecting')
-    navigator.geolocation.getCurrentPosition(
-      async ({ coords }) => {
-        try {
-          const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${coords.latitude}&lon=${coords.longitude}`)
-          const data = await response.json()
-          const detected = data.address?.city || data.address?.town || data.address?.village || data.address?.county
-          const area = data.address?.suburb || data.address?.neighbourhood
-          saveLocation(area && detected ? `${area}, ${detected}` : detected || 'My Current Location')
-        } catch {
-          saveLocation('My Current Location')
-        }
-      },
-      () => setLocationStatus('error'),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 },
-    )
-  }
-
-  useEffect(() => {
-    const query = locationQuery.trim()
-    if (query.length < 2) {
-      setLocationSuggestions([])
-      return
-    }
-
-    const timeout = window.setTimeout(async () => {
-      try {
-        const response = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(query)}&countrycodes=in&addressdetails=1&limit=5`)
-        const results = await response.json()
-        const suggestions = results.map((result: { display_name: string; address?: Record<string, string> }) => {
-          const address = result.address || {}
-          const area = address.suburb || address.neighbourhood || address.city_district
-          const city = address.city || address.town || address.village || address.county
-          const pin = address.postcode || ''
-          const labelParts = [area, city, address.state].filter((part, index, parts) => part && parts.indexOf(part) === index)
-          return { label: labelParts.join(', ') || result.display_name, pin }
-        })
-        setLocationSuggestions(suggestions.filter((item: { label: string }) => item.label))
-      } catch {
-        setLocationSuggestions([])
-      }
-    }, 350)
-
-    return () => window.clearTimeout(timeout)
-  }, [locationQuery])
-
   return (
     <div className="app-shell landing-app-shell">
-      {locationModalOpen && (
-        <div className="location-modal-backdrop" role="presentation">
-          <section className="location-modal" role="dialog" aria-modal="true" aria-labelledby="location-modal-title">
-            <button className="location-modal-close" type="button" aria-label="Close location selection" onClick={() => setLocationModalOpen(false)}>×</button>
-            <span className="location-modal-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" fill="none" stroke="currentColor" strokeWidth="1.8"/><circle cx="12" cy="10" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.8"/></svg>
-            </span>
-            <span className="location-modal-kicker">YOUR LOCATION</span>
-            <h2 id="location-modal-title">Where should we find services?</h2>
-            <p>Set your location to discover nearby professionals and available services.</p>
-            <button className="location-current-button" type="button" onClick={useCurrentLocation} disabled={locationStatus === 'detecting'}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="1.8"/><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" strokeWidth="1.8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" fill="none" stroke="currentColor" strokeWidth="1.8"/></svg>
-              {locationStatus === 'detecting' ? 'Detecting location...' : 'Use current location'}
-            </button>
-            {locationStatus === 'error' && <span className="location-modal-error">No matching location found. Try a city, area, or 6-digit PIN code.</span>}
-            <div className="location-modal-divider"><span>or search manually</span></div>
-            <form className="location-modal-form" onSubmit={handleLocationSearch}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" fill="none" stroke="currentColor" strokeWidth="2"/><path d="m16 16 4.5 4.5" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2"/></svg>
-              <input type="search" required inputMode="text" value={locationQuery} onChange={(event) => setLocationQuery(event.target.value)} placeholder="City, area or PIN code" aria-label="Search city, area or PIN code" />
-              <button type="submit">Continue</button>
-              {locationSuggestions.length > 0 && (
-                <div className="location-suggestions" role="listbox">
-                  {locationSuggestions.map((suggestion, index) => (
-                    <button
-                      type="button"
-                      role="option"
-                      key={`${suggestion.label}-${index}`}
-                      onClick={() => {
-                        setLocationQuery(suggestion.label)
-                        saveLocation(suggestion.pin ? `${suggestion.label} — ${suggestion.pin}` : suggestion.label)
-                      }}
-                    >
-                      <span>{suggestion.label}</span>
-                      {suggestion.pin && <small>{suggestion.pin}</small>}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </form>
-          </section>
-        </div>
-      )}
-
       <header className="site-header landing-site-header">
         <Link className="brand" to="/home" aria-label="CleanHome home">
           <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
@@ -277,34 +140,18 @@ export default function MainLayout() {
               id="header-location-search"
               onSubmit={handleLocationSearch}
             >
-              <label htmlFor="header-location-input">Search by city, area or PIN code</label>
+              <label htmlFor="header-location-input">Search by city or area</label>
               <div>
                 <input
                   id="header-location-input"
                   type="search"
                   required
-                  value={locationQuery}
-                  onChange={(event) => setLocationQuery(event.target.value)}
-                  placeholder="City, area or PIN code"
+                  value={location}
+                  onChange={(event) => setLocation(event.target.value)}
+                  placeholder="Enter a city or area"
                   autoFocus
                 />
                 <button type="submit">Search</button>
-              </div>
-              <div>
-                <button type="button" className="header-current-location" onClick={useCurrentLocation} disabled={locationStatus === 'detecting'}>
-                  {locationStatus === 'detecting' ? 'Detecting...' : 'Use current location'}
-                </button>
-              </div>
-              <div>
-                {locationSuggestions.length > 0 && (
-                  <div className="header-location-suggestions" role="listbox">
-                    {locationSuggestions.map((suggestion, index) => (
-                      <button type="button" role="option" key={`${suggestion.label}-${index}`} onClick={() => saveLocation(suggestion.pin ? `${suggestion.label} — ${suggestion.pin}` : suggestion.label)}>
-                        <span>{suggestion.label}</span>{suggestion.pin && <small>{suggestion.pin}</small>}
-                      </button>
-                    ))}
-                  </div>
-                )}
               </div>
             </form>
           )}

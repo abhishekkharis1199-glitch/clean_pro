@@ -5,7 +5,6 @@ import helmet from 'helmet'
 import { authRoutes } from './routes/authRoutes.js'
 import { providerRoutes } from './routes/providerRoutes.js'
 import { providerDocumentRoutes } from './routes/providerDocumentRoutes.js'
-import { catalogRoutes } from './routes/catalogRoutes.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { checkDatabase } from './config/database.js'
 
@@ -26,7 +25,6 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes)
 app.use('/api/provider', providerRoutes)
 app.use('/api/provider/documents', providerDocumentRoutes)
-app.use('/api/catalog', catalogRoutes)
 app.use(errorHandler)
 
 checkDatabase()
