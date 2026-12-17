@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { allHomeServices, featuredServices } from '../data/serviceCatalog'
+import { decideQuote, demoProviderPortalApi } from '../data/providerPortalDemo'
 
 type IconName = 'home' | 'calendar' | 'heart' | 'pin' | 'card' | 'bell' | 'settings' | 'search' | 'arrow' | 'clock' | 'check' | 'plus' | 'star' | 'truck' | 'edit' | 'trash' | 'close' | 'chevron'
 type BookingStatus = 'Confirmed' | 'Pending' | 'On The Way' | 'Completed' | 'Cancelled'
@@ -101,6 +102,7 @@ type Address = (typeof initialAddresses)[number]
 
 export default function CustomerDashboardPage() {
   const navigate = useNavigate()
+  const providerDemoSnapshot = useSyncExternalStore(demoProviderPortalApi.subscribe, demoProviderPortalApi.getSnapshot, demoProviderPortalApi.getSnapshot)
   const [activeSection, setActiveSection] = useState('dashboard-top')
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const [isProfileDrawerOpen, setIsProfileDrawerOpen] = useState(false)
@@ -129,7 +131,10 @@ export default function CustomerDashboardPage() {
   const [savedProviderIds, setSavedProviderIds] = useState<string[]>(providerCards.map((provider) => provider.providerId))
   const [emailNotifications, setEmailNotifications] = useState(true)
   const [smsNotifications, setSmsNotifications] = useState(false)
+  const [quoteDecisionDialog, setQuoteDecisionDialog] = useState<{ quoteId: string; decision: 'Approved' | 'Declined' } | null>(null)
   const unreadNotifications = notifications.filter((notification) => notification.unread).length
+  const customerQuotes = providerDemoSnapshot.quotes.filter((quote) => quote.customerId === 'customer-abhishek')
+  const customerPendingQuotes = customerQuotes.filter((quote) => quote.status === 'Pending customer approval')
   const progressIndex = bookingStatus === 'Completed' ? 3 : bookingStatus === 'On The Way' ? 2 : bookingStatus === 'Confirmed' ? 1 : bookingStatus === 'Pending' ? 0 : -1
 
   const matchingServices = search.trim()
@@ -139,6 +144,18 @@ export default function CustomerDashboardPage() {
   function showNotice(message: string) {
     setNotice(message)
     window.setTimeout(() => setNotice(''), 3500)
+  }
+
+  function confirmDemoQuoteDecision() {
+    if (!quoteDecisionDialog) return
+    try {
+      demoProviderPortalApi.update((current) => decideQuote(current, quoteDecisionDialog.quoteId, quoteDecisionDialog.decision))
+      showNotice(`Revised quote ${quoteDecisionDialog.decision.toLowerCase()} in this browser demo.`)
+      setQuoteDecisionDialog(null)
+    } catch (error) {
+      showNotice(error instanceof Error ? error.message : 'The quote decision could not be completed.')
+      setQuoteDecisionDialog(null)
+    }
   }
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
@@ -231,6 +248,7 @@ export default function CustomerDashboardPage() {
           setIsProfileOpen(false)
           setIsNotificationsOpen(false)
           setIsProfileDrawerOpen(false)
+          setQuoteDecisionDialog(null)
         }
       }}
     >
@@ -354,6 +372,56 @@ export default function CustomerDashboardPage() {
             <Icon name="arrow" size={16} />
           </button>
         </section>
+
+        {customerQuotes.length > 0 && (
+          <section className="ch-demo-quotes ch-section" aria-labelledby="ch-demo-quote-heading">
+            <div className="ch-section-heading">
+              <div>
+                <span className="ch-eyebrow">INSPECTION UPDATES · DEMO</span>
+                <h2 id="ch-demo-quote-heading">Quote history</h2>
+              </div>
+              <span className="ch-demo-quote-count">{customerPendingQuotes.length ? `${customerPendingQuotes.length} awaiting your decision` : 'All quote decisions recorded'}</span>
+            </div>
+            {customerQuotes.map((quote) => (
+              <article className="ch-demo-quote-card" key={quote.id}>
+                <div className="ch-demo-quote-intro">
+                  <div>
+                    <span>{quote.bookingId} · Revision {quote.revision}</span>
+                    <h3>Revised service quotation <span className={`ch-demo-quote-status is-${quote.status.toLowerCase().replaceAll(' ', '-')}`}>{quote.status}</span></h3>
+                    <p>{quote.inspectionNotes}</p>
+                  </div>
+                  <span className="ch-demo-quote-validity">Valid until {new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${quote.validUntil}T12:00:00`))}</span>
+                </div>
+                <div className="ch-demo-quote-values">
+                  <div><small>Original quotation</small><strong>{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(quote.originalQuote)}</strong></div>
+                  <div><small>Revised total</small><strong>{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(quote.revisedTotal)}</strong></div>
+                  <div><small>Additional amount</small><strong>+{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(quote.additionalAmount)}</strong></div>
+                  <div><small>Inspected area</small><strong>{quote.actualAreaSqFt.toLocaleString('en-IN')} sq. ft.</strong></div>
+                </div>
+                <div className="ch-demo-quote-reasons">
+                  <strong>Reason for revision</strong>
+                  <ul>{quote.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
+                  {quote.additionalServices.length > 0 && <p><strong>Additional work:</strong> {quote.additionalServices.join(', ')}</p>}
+                  {quote.workDescription && <p>{quote.workDescription}</p>}
+                </div>
+                {quote.evidence.length > 0 && (
+                  <div className="ch-demo-quote-evidence" aria-label="Inspection photographs">
+                    {quote.evidence.map((file) => <figure key={file.id}><img src={file.previewUrl} alt={`Provider inspection evidence: ${file.name}`} /><figcaption>{file.name}</figcaption></figure>)}
+                  </div>
+                )}
+                <div className="ch-demo-quote-actions">
+                  {quote.status === 'Pending customer approval'
+                    ? <>
+                      <span>Demo only: your decision stays in this browser and is not sent to a live provider.</span>
+                      <button type="button" onClick={() => setQuoteDecisionDialog({ quoteId: quote.id, decision: 'Declined' })}>Decline quote</button>
+                      <button type="button" onClick={() => setQuoteDecisionDialog({ quoteId: quote.id, decision: 'Approved' })}>Approve revised quote</button>
+                    </>
+                    : <span>Decision recorded{quote.decisionAt ? ` · ${new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(quote.decisionAt))}` : ''}. This record is part of the browser demo only.</span>}
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
 
         <section className="ch-section" id="upcoming-bookings" aria-labelledby="ch-booking-title">
           <div className="ch-section-heading">
@@ -568,6 +636,23 @@ export default function CustomerDashboardPage() {
         </section>
 
       </div>
+
+        {quoteDecisionDialog && (
+          <div className="ch-demo-quote-confirm-layer">
+            <button className="ch-demo-quote-confirm-backdrop" type="button" aria-label="Cancel quotation decision" onClick={() => setQuoteDecisionDialog(null)} />
+            <section className="ch-demo-quote-confirm" role="dialog" aria-modal="true" aria-labelledby="ch-demo-quote-confirm-title">
+              <span className="ch-eyebrow">CUSTOMER DECISION · DEMO</span>
+              <h2 id="ch-demo-quote-confirm-title">{quoteDecisionDialog.decision === 'Approved' ? 'Approve revised quotation?' : 'Decline revised quotation?'}</h2>
+              <p>{quoteDecisionDialog.decision === 'Approved'
+                ? 'The approved revised total will be shown in the provider demo. This does not authorize or process a real payment.'
+                : 'The provider will see the quote as declined in this browser demo. Additional work remains excluded unless you both agree to a new scope.'}</p>
+              <div>
+                <button type="button" onClick={() => setQuoteDecisionDialog(null)}>Go back</button>
+                <button className={quoteDecisionDialog.decision === 'Approved' ? 'is-approve' : 'is-decline'} type="button" onClick={confirmDemoQuoteDecision}>Confirm {quoteDecisionDialog.decision.toLowerCase()}</button>
+              </div>
+            </section>
+          </div>
+        )}
 
         {isProfileDrawerOpen && (
           <div className="ch-profile-layer">
@@ -1279,6 +1364,55 @@ button.ch-quick-stat { cursor: pointer; }
   .ch-bottom-nav .ch-bottom-book { width: 48px; height: 48px; min-width: 48px; margin-top: -19px; border: 4px solid #f3f6ef; border-radius: 50%; background: var(--ch-green); color: white; box-shadow: 0 4px 12px rgba(24,118,83,.25); }
   .ch-bottom-nav .ch-bottom-book span { position: absolute; top: 50px; color: #52665a; font-size: .57rem; }
   .ch-toast { right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); left: 12px; width: auto; max-width: none; font-size: .73rem; }
+}
+.ch-demo-quotes { margin-top: 24px; }
+.ch-demo-quote-count { padding: 6px 9px; border-radius: 99px; background: #fff3dc; color: #87600e; font-size: .68rem; font-weight: 650; }
+.ch-demo-quote-card { margin-top: 12px; padding: 18px; border: 1px solid #e2eae0; border-radius: 18px; background: #fff; box-shadow: 0 6px 18px rgba(28,73,58,.045); }
+.ch-demo-quote-intro { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.ch-demo-quote-intro > div > span { color: #758579; font-size: .68rem; font-weight: 650; }
+.ch-demo-quote-intro h3 { margin: 4px 0 5px; color: #2b4937; font-size: 1rem; }
+.ch-demo-quote-status { margin-left: 7px; padding: 3px 7px; display: inline-flex; vertical-align: middle; border-radius: 99px; background: #fff3dc; color: #87600e; font-size: .58rem; font-weight: 700; }
+.ch-demo-quote-status.is-approved { background: #e8f4eb; color: #267345; }
+.ch-demo-quote-status.is-declined { background: #fbefed; color: #a64c46; }
+.ch-demo-quote-status.is-expired { background: #eff1ef; color: #667068; }
+.ch-demo-quote-intro p { max-width: 700px; margin: 0; color: #67776b; font-size: .76rem; line-height: 1.55; }
+.ch-demo-quote-validity { flex: 0 0 auto; color: #7d897f; font-size: .66rem; }
+.ch-demo-quote-values { margin-top: 15px; padding: 13px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; border: 1px solid #e8eee6; border-radius: 12px; background: #f8faf7; }
+.ch-demo-quote-values > div { display: flex; flex-direction: column; gap: 4px; }
+.ch-demo-quote-values small { color: #7e8a80; font-size: .63rem; }
+.ch-demo-quote-values strong { color: #2c4937; font-size: .9rem; }
+.ch-demo-quote-values > div:nth-child(3) strong { color: #287348; }
+.ch-demo-quote-reasons { margin-top: 13px; color: #596c5d; font-size: .73rem; }
+.ch-demo-quote-reasons > strong { color: #354e3c; }
+.ch-demo-quote-reasons ul { margin: 5px 0; padding-left: 19px; line-height: 1.55; }
+.ch-demo-quote-reasons p { margin: 5px 0 0; line-height: 1.5; }
+.ch-demo-quote-evidence { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.ch-demo-quote-evidence figure { width: 100px; margin: 0; overflow: hidden; border: 1px solid #e3e9e2; border-radius: 9px; }
+.ch-demo-quote-evidence img { width: 100%; height: 74px; object-fit: cover; }
+.ch-demo-quote-evidence figcaption { padding: 5px; overflow-wrap: anywhere; color: #758176; font-size: .58rem; }
+.ch-demo-quote-actions { margin-top: 15px; padding-top: 12px; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; border-top: 1px solid #edf0ea; }
+.ch-demo-quote-actions > span { margin-right: auto; color: #8a958b; font-size: .62rem; }
+.ch-demo-quote-actions button { min-height: 36px; padding: 0 12px; border: 1px solid #dfe8df; border-radius: 9px; background: #fff; color: #49624d; font: inherit; font-size: .7rem; font-weight: 650; cursor: pointer; transition: background 150ms ease, transform 150ms ease; }
+.ch-demo-quote-actions button:hover { transform: translateY(-1px); background: #f5f8f3; }
+.ch-demo-quote-actions button:last-child { border-color: #15803d; background: #15803d; color: #fff; }
+.ch-demo-quote-actions button:last-child:hover { background: #116b34; }
+.ch-demo-quote-confirm-layer { padding: 18px; position: fixed; z-index: 90; inset: 0; display: grid; place-items: center; }
+.ch-demo-quote-confirm-backdrop { position: absolute; inset: 0; border: 0; background: rgba(18,34,25,.45); backdrop-filter: blur(3px); }
+.ch-demo-quote-confirm { width: min(100%, 430px); padding: 23px; position: relative; z-index: 1; border: 1px solid #e4ebe2; border-radius: 18px; background: #fff; box-shadow: 0 20px 60px rgba(16,38,24,.2); animation: ch-fade-up 180ms ease both; }
+.ch-demo-quote-confirm h2 { margin: 6px 0 8px; color: #294735; font-size: 1.16rem; }
+.ch-demo-quote-confirm p { margin: 0; color: #68776a; font-size: .78rem; line-height: 1.6; }
+.ch-demo-quote-confirm > div { margin-top: 18px; display: flex; justify-content: flex-end; gap: 8px; }
+.ch-demo-quote-confirm > div button { min-height: 38px; padding: 0 13px; border: 1px solid #dfe8df; border-radius: 9px; background: #fff; color: #49624d; font: inherit; font-size: .73rem; font-weight: 650; cursor: pointer; }
+.ch-demo-quote-confirm > div button.is-approve { border-color: #15803d; background: #15803d; color: #fff; }
+.ch-demo-quote-confirm > div button.is-decline { border-color: #f1d8d5; background: #fff; color: #a64c46; }
+@media (max-width: 640px) {
+  .ch-demo-quote-card { padding: 13px; border-radius: 14px; }
+  .ch-demo-quote-intro { flex-direction: column; gap: 7px; }
+  .ch-demo-quote-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ch-demo-quote-actions { align-items: stretch; flex-direction: column; }
+  .ch-demo-quote-actions > span { margin: 0 0 3px; }
+  .ch-demo-quote-actions button { width: 100%; }
+  .ch-demo-quote-confirm { padding: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ch-dashboard *, .ch-dashboard *::before, .ch-dashboard *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
