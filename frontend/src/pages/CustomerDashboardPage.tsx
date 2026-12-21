@@ -1,6 +1,17 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { allHomeServices, featuredServices } from '../data/serviceCatalog'
+import { featuredServices } from '../data/serviceCatalog'
+import { getStoredUser } from '../services/authApi'
+import CustomerHeader from '../layouts/CustomerHeader'
+import {
+  cancelCustomerBooking,
+  fetchCustomerDashboard,
+  markCustomerNotificationsRead,
+  rescheduleCustomerBooking,
+  toggleCustomerSavedProvider,
+  trackCustomerBooking,
+  type CustomerDashboard,
+} from '../services/customerApi'
 
 type IconName = 'home' | 'calendar' | 'heart' | 'pin' | 'card' | 'bell' | 'settings' | 'search' | 'arrow' | 'clock' | 'check' | 'plus' | 'star' | 'truck' | 'edit' | 'trash' | 'close' | 'chevron'
 type BookingStatus = 'Confirmed' | 'Pending' | 'On The Way' | 'Completed' | 'Cancelled'
@@ -44,313 +55,99 @@ function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   )
 }
 
-const quickServices = [
-  { label: 'Cleaning', value: 'cleaning' },
-  { label: 'Electrician', value: 'electricians' },
-  { label: 'Plumbing', value: 'plumbers' },
-  { label: 'Painting', value: 'painters' },
-  { label: 'Carpentry', value: 'carpentry' },
-  { label: 'Appliance Repair', value: 'appliance-repair' },
-]
-
-const providerCards = [
-  {
-    name: 'Sparkle Cleaners',
-    specialty: 'Home cleaning',
-    rating: '4.9',
-    jobs: '128 jobs',
-    location: 'Indiranagar, Bengaluru',
-    image: 'https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&w=240&h=240&q=82',
-    service: 'cleaning',
-    providerId: 'cleaning-1',
-  },
-  {
-    name: 'BrightWire Electric',
-    specialty: 'Electrical services',
-    rating: '4.8',
-    jobs: '96 jobs',
-    location: 'Koramangala, Bengaluru',
-    image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=240&h=240&q=82',
-    service: 'electricians',
-    providerId: 'electricians-1',
-  },
-  {
-    name: 'FlowFix Plumbing',
-    specialty: 'Plumbing',
-    rating: '4.9',
-    jobs: '84 jobs',
-    location: 'Jayanagar, Bengaluru',
-    image: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=240&h=240&q=82',
-    service: 'plumbers',
-    providerId: 'plumbers-1',
-  },
-]
-
-const initialNotifications = [
-  { title: 'Your cleaning visit is tomorrow', detail: 'Sparkle Cleaners · 10:00 AM', time: '1 hour ago', unread: true, icon: 'calendar' as const },
-  { title: 'Your provider is on the way', detail: 'BrightWire Electric · 8 min away', time: 'Yesterday', unread: true, icon: 'truck' as const },
-  { title: 'Payment successful', detail: '₹499 · Home cleaning', time: '2 days ago', unread: false, icon: 'check' as const },
-]
-
-const initialAddresses = [
-  { id: 1, label: 'Home', line: 'Green Valley Apartments', city: 'Bengaluru', isDefault: true },
-  { id: 2, label: 'Work', line: 'Brigade Tech Gardens', city: 'Bengaluru', isDefault: false },
-]
-
-type Address = (typeof initialAddresses)[number]
-
 export default function CustomerDashboardPage() {
   const navigate = useNavigate()
-  const [activeSection, setActiveSection] = useState('dashboard-top')
-  const [isProfileOpen, setIsProfileOpen] = useState(false)
-  const [isProfileDrawerOpen, setIsProfileDrawerOpen] = useState(false)
-  const [profileDrawerTarget, setProfileDrawerTarget] = useState('profile')
-  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
-  const [search, setSearch] = useState('')
-  const [profileName, setProfileName] = useState('Abhishek')
-  const [profileEmail, setProfileEmail] = useState('abhishek@example.com')
-  const [profilePhone, setProfilePhone] = useState('+91 98765 43210')
-  const [profileDraft, setProfileDraft] = useState({ name: 'Abhishek', email: 'abhishek@example.com', phone: '+91 98765 43210' })
-  const [isProfileEditing, setIsProfileEditing] = useState(false)
+  const [dashboard, setDashboard] = useState<CustomerDashboard | null>(null)
+  const [loading, setLoading] = useState(true)
   const [bookingStatus, setBookingStatus] = useState<BookingStatus>('Confirmed')
-  const [bookingDate, setBookingDate] = useState('Tomorrow')
-  const [nextBookingDate] = useState(() => {
-    const date = new Date()
-    date.setDate(date.getDate() + 2)
-    return new Intl.DateTimeFormat('en-IN', { weekday: 'short', month: 'short', day: 'numeric' }).format(date)
-  })
+  const [bookingDate, setBookingDate] = useState('')
+  const [nextBookingDate, setNextBookingDate] = useState('')
   const [isRescheduling, setIsRescheduling] = useState(false)
   const [notice, setNotice] = useState('')
-  const [notifications, setNotifications] = useState(initialNotifications)
-  const [addresses, setAddresses] = useState<Address[]>(initialAddresses)
-  const [addressFormOpen, setAddressFormOpen] = useState(false)
-  const [editingAddressId, setEditingAddressId] = useState<number | null>(null)
-  const [addressDraft, setAddressDraft] = useState({ label: '', line: '', city: '' })
-  const [savedProviderIds, setSavedProviderIds] = useState<string[]>(providerCards.map((provider) => provider.providerId))
-  const [emailNotifications, setEmailNotifications] = useState(true)
-  const [smsNotifications, setSmsNotifications] = useState(false)
-  const unreadNotifications = notifications.filter((notification) => notification.unread).length
   const progressIndex = bookingStatus === 'Completed' ? 3 : bookingStatus === 'On The Way' ? 2 : bookingStatus === 'Confirmed' ? 1 : bookingStatus === 'Pending' ? 0 : -1
 
-  const matchingServices = search.trim()
-    ? allHomeServices.filter((service) => service.name.toLowerCase().includes(search.trim().toLowerCase()))
-    : []
+  useEffect(() => {
+    const storedUser = getStoredUser()
+    if (!storedUser || storedUser.role !== 'customer') {
+      navigate('/login', { replace: true })
+      return
+    }
+    fetchCustomerDashboard()
+      .then((data) => {
+        setDashboard(data)
+        if (data.upcomingBooking) {
+          const status = data.upcomingBooking.jobStatus
+          setBookingStatus(status === 'on_the_way' ? 'On The Way' : status === 'completed' ? 'Completed' : status === 'cancelled' ? 'Cancelled' : data.upcomingBooking.bookingStatus === 'requested' ? 'Pending' : 'Confirmed')
+          setBookingDate(new Intl.DateTimeFormat('en-IN', { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(data.upcomingBooking.scheduledStart)))
+          const next = new Date(data.upcomingBooking.scheduledStart)
+          next.setDate(next.getDate() + 2)
+          setNextBookingDate(new Intl.DateTimeFormat('en-IN', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(next))
+        }
+      })
+      .catch((error) => showNotice(error instanceof Error ? error.message : 'Unable to load dashboard'))
+      .finally(() => setLoading(false))
+  }, [navigate])
 
   function showNotice(message: string) {
     setNotice(message)
     window.setTimeout(() => setNotice(''), 3500)
   }
 
-  function handleSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (matchingServices[0]) {
-      navigate(`/services/${matchingServices[0].value}`)
-    } else if (search.trim()) {
-      showNotice('No services found. Try cleaning, plumbing, or repair.')
-    }
-  }
-
   function scrollToSection(target: string) {
-    setActiveSection(target)
     document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  function openProfileDrawer(target = 'profile') {
-    setProfileDrawerTarget(target)
-    setIsProfileDrawerOpen(true)
-    setIsProfileOpen(false)
-  }
-
-  useEffect(() => {
-    if (!isProfileDrawerOpen || profileDrawerTarget === 'profile') return
-    const frame = window.requestAnimationFrame(() => {
-      document.getElementById(`drawer-${profileDrawerTarget}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    })
-    return () => window.cancelAnimationFrame(frame)
-  }, [isProfileDrawerOpen, profileDrawerTarget])
-
-  function openAddressForm(address?: Address) {
-    setEditingAddressId(address?.id ?? null)
-    setAddressDraft(address
-      ? { label: address.label, line: address.line, city: address.city }
-      : { label: '', line: '', city: '' })
-    setAddressFormOpen(true)
-  }
-
-  function handleAddressSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (editingAddressId !== null) {
-      setAddresses((current) => current.map((address) => address.id === editingAddressId
-        ? { ...address, ...addressDraft }
-        : address))
-      showNotice('Address updated.')
-    } else {
-      setAddresses((current) => [...current, {
-        id: Date.now(),
-        ...addressDraft,
-        isDefault: current.length === 0,
-      }])
-      showNotice('Address added.')
-    }
-    setAddressFormOpen(false)
-  }
-
   function toggleSavedProvider(providerId: string) {
-    setSavedProviderIds((current) => current.includes(providerId)
-      ? current.filter((id) => id !== providerId)
-      : [...current, providerId])
-  }
-
-  function renderProfileMenu(id: string) {
-    return (
-      <div className="ch-profile-menu" id={id} hidden={!isProfileOpen}>
-        <div className="ch-profile-menu-heading">
-          <span className="ch-avatar">{profileName.charAt(0).toUpperCase()}</span>
-          <span><strong>{profileName}</strong><small>Premium Member</small></span>
-        </div>
-        <button type="button" onClick={() => openProfileDrawer('profile')}>My Profile</button>
-        <button type="button" onClick={() => openProfileDrawer('addresses')}>Addresses</button>
-        <button type="button" onClick={() => openProfileDrawer('payments')}>Payments</button>
-        <button type="button" onClick={() => openProfileDrawer('settings')}>Settings</button>
-        <Link className="ch-profile-logout" to="/login" onClick={() => setIsProfileOpen(false)}>Logout</Link>
-      </div>
-    )
+    toggleCustomerSavedProvider(providerId)
+      .then(({ saved }) => {
+        setDashboard((current) => current ? {
+          ...current,
+          summary: { ...current.summary, savedProviders: current.summary.savedProviders + (saved ? 1 : -1) },
+          favoriteProviders: saved
+            ? current.favoriteProviders
+            : current.favoriteProviders.filter((provider) => provider.id !== providerId),
+        } : current)
+        showNotice(saved ? 'Provider saved.' : 'Provider removed from saved providers.')
+      })
+      .catch((error) => showNotice(error instanceof Error ? error.message : 'Unable to update saved providers'))
   }
 
   return (
     <main
       className="ch-dashboard"
       id="dashboard-top"
-      onClick={(event) => {
-        if (!(event.target instanceof Element)) return
-        if (!event.target.closest('.ch-header-profile')) setIsProfileOpen(false)
-        if (!event.target.closest('.ch-notifications-area')) setIsNotificationsOpen(false)
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          setIsProfileOpen(false)
-          setIsNotificationsOpen(false)
-          setIsProfileDrawerOpen(false)
-        }
-      }}
     >
       <style>{dashboardStyles}</style>
-      <header className="ch-dashboard-header">
-        <Link className="ch-dashboard-brand" to="/" aria-label="CleanHome home">
-          <svg viewBox="0 0 32 32" aria-hidden="true">
-            <path d="M3 15 16 4l13 11M7 13v14h18V13M13 27v-9h6v9M11 14l5-4 5 4" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" />
-          </svg>
-          <span>CleanHome</span>
-        </Link>
-        <nav className="ch-header-nav" aria-label="Customer navigation">
-          <button className={activeSection === 'dashboard-top' ? 'is-active' : ''} type="button" aria-current={activeSection === 'dashboard-top' ? 'page' : undefined} onClick={() => scrollToSection('dashboard-top')}>Dashboard</button>
-          <button className={activeSection === 'upcoming-bookings' ? 'is-active' : ''} type="button" aria-current={activeSection === 'upcoming-bookings' ? 'page' : undefined} onClick={() => scrollToSection('upcoming-bookings')}>Bookings</button>
-          <button className={activeSection === 'saved-providers' ? 'is-active' : ''} type="button" aria-current={activeSection === 'saved-providers' ? 'page' : undefined} onClick={() => scrollToSection('saved-providers')}>Saved Providers</button>
-          <a href="mailto:support@cleanhome.example">Support</a>
-        </nav>
-        <div className="ch-dashboard-header-actions">
-          <div className="ch-notifications-area">
-            <button
-              className="ch-header-notifications"
-              type="button"
-              aria-label={`Notifications, ${unreadNotifications} unread`}
-              aria-expanded={isNotificationsOpen}
-              aria-controls="customer-notifications"
-              onClick={() => {
-                setIsProfileOpen(false)
-                setIsNotificationsOpen((open) => !open)
-              }}
-            >
-              <Icon name="bell" size={20} />
-              {unreadNotifications > 0 && <span className="ch-header-badge">{unreadNotifications > 9 ? '9+' : unreadNotifications}</span>}
-            </button>
-            <div className="ch-notifications-popover" id="customer-notifications" hidden={!isNotificationsOpen}>
-              <div className="ch-notifications-heading"><strong>Notifications</strong><button type="button" onClick={() => setNotifications((current) => current.map((notification) => ({ ...notification, unread: false })))}>Mark all read</button></div>
-              {notifications.map((notification) => (
-                <article className={`ch-notification${notification.unread ? ' is-unread' : ''}`} key={notification.title}>
-                  <span className="ch-notification-icon"><Icon name={notification.icon} size={17} /></span>
-                  <div><strong>{notification.title}</strong><p>{notification.detail}</p><small>{notification.time}</small></div>
-                  {notification.unread && <span className="ch-unread-dot" aria-label="Unread" />}
-                </article>
-              ))}
-            </div>
-          </div>
-          <div className="ch-header-profile">
-            <button
-              className="ch-header-profile-trigger"
-              type="button"
-              aria-expanded={isProfileOpen}
-              aria-controls="desktop-profile-menu"
-              onClick={() => {
-                setIsNotificationsOpen(false)
-                setIsProfileOpen((open) => !open)
-              }}
-            >
-              <span className="ch-avatar">{profileName.charAt(0).toUpperCase()}</span>
-              <span className="ch-header-profile-name">{profileName}</span>
-              <Icon name="chevron" size={15} />
-            </button>
-            {renderProfileMenu('desktop-profile-menu')}
-          </div>
-        </div>
-      </header>
+      <CustomerHeader
+        notifications={dashboard?.notifications || []}
+        onMarkAllRead={() => {
+          markCustomerNotificationsRead()
+            .then(() => setDashboard((current) => current ? {
+              ...current,
+              notifications: current.notifications.map((notification) => ({ ...notification, isRead: true })),
+            } : current))
+            .catch((error) => showNotice(error instanceof Error ? error.message : 'Unable to update notifications'))
+        }}
+      />
 
       <div className="ch-main">
-        <section className="ch-welcome" aria-labelledby="ch-welcome-title">
-          <div className="ch-welcome-copy">
-            <h1 id="ch-welcome-title">Good Morning, {profileName} <span aria-hidden="true">👋</span></h1>
-            <p className="ch-welcome-back">Welcome back.</p>
-            <p className="ch-search-prompt">What service do you need today?</p>
-            <form className="ch-search" onSubmit={handleSearch} role="search">
-              <Icon name="search" size={21} />
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search for cleaning, plumbing, electrician..."
-                aria-label="Search home services"
-                list="ch-service-options"
-              />
-              <datalist id="ch-service-options">
-                {allHomeServices.map((service) => <option key={service.value} value={service.name} />)}
-              </datalist>
-              <button type="submit" aria-label="Find a service"><Icon name="arrow" size={19} /></button>
-              {matchingServices.length > 0 && (
-                <div className="ch-search-suggestions" role="listbox" aria-label="Matching services">
-                  {matchingServices.slice(0, 4).map((service) => (
-                    <Link key={service.value} to={`/services/${service.value}`} role="option">
-                      <span>{service.name}</span><Icon name="arrow" size={15} />
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </form>
-            <div className="ch-quick-links" aria-label="Popular services">
-              <span>Popular:</span>
-              {quickServices.map((service) => (
-                <Link key={service.value} to={`/services/${service.value}`}>{service.label}</Link>
-              ))}
-            </div>
-          </div>
-        </section>
-
         <section className="ch-quick-stats" aria-label="Your CleanHome overview">
           <button className="ch-quick-stat ch-quick-stat-booking" type="button" onClick={() => scrollToSection('upcoming-bookings')}>
             <span className="ch-quick-stat-icon"><Icon name="calendar" size={18} /></span>
-            <span><small>UPCOMING BOOKING</small><strong>{bookingStatus === 'Cancelled' ? 'Not scheduled' : bookingDate}</strong><span>{bookingStatus === 'Cancelled' ? 'Choose a service to book' : 'Deep cleaning · 10:00 AM'}</span></span>
+            <span><small>UPCOMING BOOKING</small><strong>{bookingStatus === 'Cancelled' ? 'Not scheduled' : bookingDate || 'Loading'}</strong><span>{bookingStatus === 'Cancelled' ? 'Choose a service to book' : dashboard?.upcomingBooking?.serviceName || 'No upcoming booking'}</span></span>
             <Icon name="arrow" size={16} />
           </button>
           <article className="ch-quick-stat">
             <span className="ch-quick-stat-icon"><Icon name="star" size={18} /></span>
-            <span><small>REWARD POINTS</small><strong>1,250</strong><span>Ready for your next visit</span></span>
+            <span><small>REWARD POINTS</small><strong>{dashboard?.summary.rewardPoints.toLocaleString('en-IN') || '0'}</strong><span>Ready for your next visit</span></span>
           </article>
           <article className="ch-quick-stat">
             <span className="ch-quick-stat-icon"><Icon name="check" size={18} /></span>
-            <span><small>COMPLETED SERVICES</small><strong>24</strong><span>Home care made easier</span></span>
+            <span><small>COMPLETED SERVICES</small><strong>{dashboard?.summary.completedServices || 0}</strong><span>Home care made easier</span></span>
           </article>
           <button className="ch-quick-stat" type="button" onClick={() => scrollToSection('saved-providers')}>
             <span className="ch-quick-stat-icon"><Icon name="heart" size={18} /></span>
-            <span><small>SAVED PROVIDERS</small><strong>12</strong><span>Your trusted local pros</span></span>
+            <span><small>SAVED PROVIDERS</small><strong>{dashboard?.summary.savedProviders || 0}</strong><span>Your trusted local pros</span></span>
             <Icon name="arrow" size={16} />
           </button>
         </section>
@@ -368,27 +165,27 @@ export default function CustomerDashboardPage() {
           <article className="ch-booking-card">
             <img
               className="ch-booking-image"
-              src={featuredServices[0].image}
-              alt="Professional home cleaning service"
+              src={dashboard?.recommendedServices.find((service) => service.slug === dashboard.upcomingBooking?.serviceSlug)?.image || featuredServices[0].image}
+              alt={dashboard?.upcomingBooking?.serviceName || 'Professional home cleaning service'}
             />
             <div className="ch-booking-details">
               <div className="ch-booking-title-row">
                 <div>
-                  <span className="ch-booking-kicker">HOME CLEANING</span>
-                  <h3>Deep home cleaning</h3>
+                  <span className="ch-booking-kicker">{dashboard?.upcomingBooking?.serviceName.toUpperCase() || 'LOADING'}</span>
+                  <h3>{dashboard?.upcomingBooking?.serviceName || 'Loading booking'}</h3>
                 </div>
                 <span className={`ch-status ch-status-${bookingStatus.toLowerCase().replaceAll(' ', '-')}`}>
                   <span />{bookingStatus}
                 </span>
               </div>
               <div className="ch-provider-line">
-                <img src={providerCards[0].image} alt="" />
-                <span><strong>Sparkle Cleaners</strong><small><Icon name="star" size={13} /> 4.9 · Verified provider</small></span>
+                <img src={dashboard?.upcomingBooking?.provider.image || ''} alt="" />
+                <span><strong>{dashboard?.upcomingBooking?.provider.name || 'Provider'}</strong><small><Icon name="star" size={13} /> {dashboard?.upcomingBooking?.provider.rating.toFixed(1) || '0.0'} · Verified provider</small></span>
               </div>
               <div className="ch-booking-meta">
                 <span><Icon name="calendar" size={16} />{bookingDate}</span>
                 <span><Icon name="clock" size={16} />10:00 AM</span>
-                <span><Icon name="pin" size={16} />Indiranagar</span>
+                <span><Icon name="pin" size={16} />{dashboard?.upcomingBooking?.provider.location || dashboard?.upcomingBooking?.serviceAddress || 'Location unavailable'}</span>
               </div>
               {bookingStatus !== 'Cancelled' && (
                 <ol className="ch-booking-progress" aria-label="Appointment progress">
@@ -404,8 +201,13 @@ export default function CustomerDashboardPage() {
                 {bookingStatus !== 'Cancelled' && (
                   <>
                     <button className="ch-button ch-button-primary" type="button" onClick={() => {
-                      setBookingStatus('On The Way')
-                      showNotice('Your provider is on the way. We’ll keep you posted.')
+                      if (!dashboard?.upcomingBooking) return
+                      trackCustomerBooking(dashboard.upcomingBooking.id)
+                        .then(() => {
+                          setBookingStatus('On The Way')
+                          showNotice('Your provider is on the way. We’ll keep you posted.')
+                        })
+                        .catch((error) => showNotice(error instanceof Error ? error.message : 'Unable to track booking'))
                     }}>
                       <Icon name="truck" size={16} /> Track provider
                     </button>
@@ -413,25 +215,38 @@ export default function CustomerDashboardPage() {
                       Reschedule
                     </button>
                     <button className="ch-button ch-button-quiet" type="button" onClick={() => {
-                      setBookingStatus('Cancelled')
-                      setIsRescheduling(false)
-                      showNotice('Booking cancelled. You can book another service anytime.')
+                      if (!dashboard?.upcomingBooking) return
+                      cancelCustomerBooking(dashboard.upcomingBooking.id)
+                        .then(() => {
+                          setBookingStatus('Cancelled')
+                          setIsRescheduling(false)
+                          showNotice('Booking cancelled. You can book another service anytime.')
+                        })
+                        .catch((error) => showNotice(error instanceof Error ? error.message : 'Unable to cancel booking'))
                     }}>
                       Cancel
                     </button>
                   </>
                 )}
                 {bookingStatus === 'Cancelled' && (
-                  <Link className="ch-button ch-button-primary" to={`/services/${featuredServices[0].value}`}>Book again</Link>
+                  <Link className="ch-button ch-button-primary" to={`/customer/services/${featuredServices[0].value}`}>Book again</Link>
                 )}
               </div>
               {isRescheduling && (
                 <div className="ch-reschedule" aria-label="Choose a new appointment time">
                   <span>Choose a new date</span>
                   <button type="button" onClick={() => {
-                    setBookingDate(nextBookingDate)
-                    setIsRescheduling(false)
-                    showNotice('Your appointment has been rescheduled.')
+                    if (!dashboard?.upcomingBooking) return
+                    const scheduled = new Date(dashboard.upcomingBooking.scheduledStart)
+                    scheduled.setDate(scheduled.getDate() + 2)
+                    scheduled.setHours(14, 0, 0, 0)
+                    rescheduleCustomerBooking(dashboard.upcomingBooking.id, scheduled.toISOString())
+                      .then(() => {
+                        setBookingDate(new Intl.DateTimeFormat('en-IN', { weekday: 'short', month: 'short', day: 'numeric' }).format(scheduled))
+                        setIsRescheduling(false)
+                        showNotice('Your appointment has been rescheduled.')
+                      })
+                      .catch((error) => showNotice(error instanceof Error ? error.message : 'Unable to reschedule booking'))
                   }}>{nextBookingDate} · 2:00 PM</button>
                   <button className="ch-icon-button" type="button" aria-label="Close reschedule options" onClick={() => setIsRescheduling(false)}>
                     <Icon name="close" size={16} />
@@ -451,17 +266,18 @@ export default function CustomerDashboardPage() {
             <span className="ch-recommend-reason">A quick repeat for your home</span>
           </div>
           <div className="ch-repeat-grid">
-            {[
-              { title: 'Deep cleaning', lastBooked: 'Last booked 2 weeks ago', service: featuredServices[0] },
-              { title: 'Tap & pipe repair', lastBooked: 'Last booked 3 weeks ago', service: featuredServices[2] },
-              { title: 'Electrical check', lastBooked: 'Last booked 1 month ago', service: featuredServices[1] },
-            ].map((item) => (
-              <article className="ch-repeat-card" key={item.title}>
-                <img src={item.service.image} alt={item.service.alt} loading="lazy" />
-                <div><strong>{item.title}</strong><span>{item.lastBooked}</span></div>
-                <Link to={`/services/${item.service.value}`}>Book again <Icon name="arrow" size={14} /></Link>
+            {(dashboard?.repeatServices || []).map((item) => {
+              const service = dashboard?.recommendedServices.find((entry) => entry.slug === item.serviceSlug)
+              return (
+              <article className="ch-repeat-card" key={item.id}>
+                <img src={service?.image || featuredServices[0].image} alt={service?.alt || item.title} loading="lazy" />
+                <div><strong>{item.title}</strong><span>Previously booked from your history</span></div>
+                <Link to={`/customer/services/${item.serviceSlug}`}>Book again <Icon name="arrow" size={14} /></Link>
               </article>
-            ))}
+              )
+            })}
+            {loading && <div className="ch-empty-state"><strong>Loading your favorite services…</strong></div>}
+            {!loading && (dashboard?.repeatServices.length || 0) === 0 && <div className="ch-empty-state"><strong>No repeat services yet</strong></div>}
           </div>
         </section>
 
@@ -474,14 +290,10 @@ export default function CustomerDashboardPage() {
             <span className="ch-recommend-reason">Based on your previous bookings</span>
           </div>
           <div className="ch-recommend-grid">
-            {[
-              allHomeServices.find((service) => service.value === 'heating-ac')!,
-              featuredServices[0],
-              allHomeServices.find((service) => service.value === 'pest-control')!,
-            ].map((service) => (
-              <Link className="ch-recommend-card" to={`/services/${service.value}`} key={service.value}>
-                <img src={service.image} alt={service.alt} loading="lazy" />
-                <span><small>JUST FOR YOU</small><strong>{service.name.replace(/ Services?$/, '')}</strong><span>From {service.rate}</span></span>
+            {(dashboard?.recommendedServices || []).map((service) => (
+              <Link className="ch-recommend-card" to={`/customer/services/${service.slug}`} key={service.slug}>
+                <img src={service.image || featuredServices[0].image} alt={service.alt || service.name} loading="lazy" />
+                <span><small>JUST FOR YOU</small><strong>{service.name}</strong><span>From ₹{service.startingPrice}</span></span>
                 <span className="ch-service-arrow"><Icon name="arrow" size={17} /></span>
               </Link>
             ))}
@@ -499,30 +311,30 @@ export default function CustomerDashboardPage() {
             </button>
           </div>
           <div className="ch-provider-scroller" aria-label="Saved service providers">
-            {providerCards.filter((provider) => savedProviderIds.includes(provider.providerId)).map((provider) => (
-              <article className="ch-provider-card" key={provider.providerId}>
+            {(dashboard?.favoriteProviders || []).map((provider) => (
+              <article className="ch-provider-card" key={provider.id}>
                 <button
                   type="button"
                   className="ch-favorite-button"
                   aria-label={`Remove ${provider.name} from saved providers`}
-                  onClick={() => toggleSavedProvider(provider.providerId)}
+                  onClick={() => toggleSavedProvider(provider.id)}
                 >
                   <Icon name="heart" size={18} />
                 </button>
-                <img className="ch-provider-photo" src={provider.image} alt={`${provider.name} team member`} loading="lazy" />
+                <img className="ch-provider-photo" src={provider.image || undefined} alt={`${provider.name} team member`} loading="lazy" />
                 <div className="ch-provider-info">
                   <span className="ch-provider-specialty">{provider.specialty}</span>
                   <h3>{provider.name}</h3>
-                  <div className="ch-provider-rating"><Icon name="star" size={14} /> <strong>{provider.rating}</strong><span>· {provider.jobs}</span></div>
-                  <p><Icon name="pin" size={14} />{provider.location}</p>
+                  <div className="ch-provider-rating"><Icon name="star" size={14} /> <strong>{provider.rating.toFixed(1)}</strong><span>· {provider.jobs} jobs</span></div>
+                  <p><Icon name="pin" size={14} />{provider.location || 'Location unavailable'}</p>
                   <div className="ch-provider-actions">
-                    <Link to={`/services/${provider.service}/${provider.providerId}`}>View profile</Link>
-                    <Link to={`/services/${provider.service}`}>Book again</Link>
+                    <Link to={`/customer/services/${provider.specialty}`}>View profile</Link>
+                    <Link to={`/customer/services/${provider.specialty}`}>Book again</Link>
                   </div>
                 </div>
               </article>
             ))}
-            {savedProviderIds.length === 0 && (
+            {(dashboard?.favoriteProviders.length || 0) === 0 && (
               <div className="ch-empty-state">
                 <Icon name="heart" size={24} />
                 <strong>No saved providers yet</strong>
@@ -543,24 +355,20 @@ export default function CustomerDashboardPage() {
             </button>
           </div>
           <div className="ch-history-card">
-            {[
-              { service: 'Home cleaning', date: 'Nov 28, 2026', provider: 'Sparkle Cleaners', amount: '₹499', status: 'Completed', value: 'cleaning' },
-              { service: 'Tap & pipe repair', date: 'Nov 19, 2026', provider: 'FlowFix Plumbing', amount: '₹349', status: 'Completed', value: 'plumbers' },
-              { service: 'Electrical safety check', date: 'Nov 06, 2026', provider: 'BrightWire Electric', amount: '₹599', status: 'Completed', value: 'electricians' },
-            ].map((item, index) => (
-              <article className="ch-history-row" key={item.service}>
+            {(dashboard?.recentServices || []).map((item, index) => (
+              <article className="ch-history-row" key={item.id}>
                 <span className="ch-timeline-marker"><Icon name={index === 0 ? 'home' : index === 1 ? 'pin' : 'check'} size={16} /></span>
                 <div className="ch-history-main">
                   <div className="ch-history-title">
                     <h3>{item.service}</h3>
                     <span className="ch-history-status"><Icon name="check" size={13} />{item.status}</span>
                   </div>
-                  <p>{item.date} <span>·</span> {item.provider}</p>
+                  <p>{new Intl.DateTimeFormat('en-IN', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(item.date))} <span>·</span> {item.provider}</p>
                 </div>
-                <strong className="ch-history-amount">{item.amount}</strong>
+                <strong className="ch-history-amount">₹{item.amount}</strong>
                 <div className="ch-history-actions">
                   <button type="button" onClick={() => showNotice('Thanks! Rating this service will be available soon.')}>Rate service</button>
-                  <Link to={`/services/${item.value}`}>Book again</Link>
+                  <Link to={`/customer/services/${item.serviceSlug}`}>Book again</Link>
                 </div>
               </article>
             ))}
@@ -569,133 +377,6 @@ export default function CustomerDashboardPage() {
 
       </div>
 
-        {isProfileDrawerOpen && (
-          <div className="ch-profile-layer">
-            <button className="ch-profile-backdrop" type="button" aria-label="Close profile panel" onClick={() => setIsProfileDrawerOpen(false)} />
-            <aside className="ch-profile-drawer" role="dialog" aria-modal="true" aria-labelledby="ch-drawer-title">
-              <div className="ch-drawer-heading">
-                <div><span className="ch-eyebrow">YOUR ACCOUNT</span><h2 id="ch-drawer-title">Profile & settings</h2></div>
-                <button className="ch-icon-button" type="button" autoFocus aria-label="Close profile panel" onClick={() => setIsProfileDrawerOpen(false)}><Icon name="close" size={18} /></button>
-              </div>
-              <div className="ch-drawer-scroll">
-                <section className="ch-drawer-section" id="drawer-profile" aria-labelledby="ch-drawer-profile-title">
-                  <div className="ch-drawer-profile-summary">
-                    <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=160&h=160&q=82" alt={`${profileName} profile`} />
-                    <div><strong>{profileName}</strong><span>Premium CleanHome member</span></div>
-                    {!isProfileEditing && <button className="ch-icon-button" type="button" aria-label="Edit profile details" onClick={() => {
-                      setProfileDraft({ name: profileName, email: profileEmail, phone: profilePhone })
-                      setIsProfileEditing(true)
-                    }}><Icon name="edit" size={16} /></button>}
-                  </div>
-                  {isProfileEditing ? (
-                    <form className="ch-profile-edit-form" onSubmit={(event) => {
-                      event.preventDefault()
-                      setProfileName(profileDraft.name)
-                      setProfileEmail(profileDraft.email)
-                      setProfilePhone(profileDraft.phone)
-                      setIsProfileEditing(false)
-                      showNotice('Your profile has been updated.')
-                    }}>
-                      <label>Full name<input required value={profileDraft.name} onChange={(event) => setProfileDraft({ ...profileDraft, name: event.target.value })} /></label>
-                      <label>Email<input required type="email" value={profileDraft.email} onChange={(event) => setProfileDraft({ ...profileDraft, email: event.target.value })} /></label>
-                      <label>Phone<input required type="tel" value={profileDraft.phone} onChange={(event) => setProfileDraft({ ...profileDraft, phone: event.target.value })} /></label>
-                      <div className="ch-profile-form-actions">
-                        <button className="ch-button ch-button-primary" type="submit">Save changes</button>
-                        <button className="ch-button ch-button-quiet" type="button" onClick={() => {
-                          setProfileDraft({ name: profileName, email: profileEmail, phone: profilePhone })
-                          setIsProfileEditing(false)
-                        }}>Cancel</button>
-                      </div>
-                    </form>
-                  ) : (
-                    <dl className="ch-profile-fields">
-                      <div><dt>Full name</dt><dd>{profileName}</dd></div>
-                      <div><dt>Email</dt><dd>{profileEmail}</dd></div>
-                      <div><dt>Phone</dt><dd>{profilePhone}</dd></div>
-                    </dl>
-                  )}
-                </section>
-
-                <section className="ch-drawer-section" id="drawer-addresses" aria-labelledby="ch-drawer-addresses-title">
-                  <div className="ch-drawer-section-heading">
-                    <h3 id="ch-drawer-addresses-title">Saved addresses</h3>
-                    <button className="ch-add-button" type="button" onClick={() => openAddressForm()}><Icon name="plus" size={15} /> Add</button>
-                  </div>
-                  <div className="ch-address-list">
-                    {addresses.map((address) => (
-                      <article className="ch-address-card" key={address.id}>
-                        <span className="ch-address-icon"><Icon name="pin" size={18} /></span>
-                        <div className="ch-address-copy">
-                          <div><strong>{address.label}</strong>{address.isDefault && <span className="ch-default-badge">Default</span>}</div>
-                          <p>{address.line}<br />{address.city}</p>
-                        </div>
-                        <div className="ch-address-actions">
-                          <button type="button" aria-label={`Edit ${address.label} address`} onClick={() => openAddressForm(address)}><Icon name="edit" size={15} /></button>
-                          <button type="button" aria-label={`Delete ${address.label} address`} onClick={() => {
-                            setAddresses((current) => {
-                              const remaining = current.filter((item) => item.id !== address.id)
-                              return address.isDefault
-                                ? remaining.map((item, index) => ({ ...item, isDefault: index === 0 }))
-                                : remaining
-                            })
-                            showNotice('Address removed.')
-                          }}><Icon name="trash" size={15} /></button>
-                        </div>
-                      </article>
-                    ))}
-                    {addresses.length === 0 && <p className="ch-address-empty">Add an address to make booking easier.</p>}
-                  </div>
-                  {addressFormOpen && (
-                    <form className="ch-address-form" onSubmit={handleAddressSubmit}>
-                      <div className="ch-form-heading">
-                        <strong>{editingAddressId === null ? 'Add an address' : 'Edit address'}</strong>
-                        <button className="ch-icon-button" type="button" aria-label="Close address form" onClick={() => setAddressFormOpen(false)}><Icon name="close" size={17} /></button>
-                      </div>
-                      <label>Label<input required value={addressDraft.label} onChange={(event) => setAddressDraft({ ...addressDraft, label: event.target.value })} placeholder="Home, work..." /></label>
-                      <label>Address<input required value={addressDraft.line} onChange={(event) => setAddressDraft({ ...addressDraft, line: event.target.value })} placeholder="Apartment, street, area" /></label>
-                      <label>City<input required value={addressDraft.city} onChange={(event) => setAddressDraft({ ...addressDraft, city: event.target.value })} placeholder="City" /></label>
-                      <button className="ch-button ch-button-primary" type="submit">Save address</button>
-                    </form>
-                  )}
-                </section>
-
-                <section className="ch-drawer-section" id="drawer-payments" aria-labelledby="ch-drawer-payments-title">
-                  <h3 id="ch-drawer-payments-title">Payment methods</h3>
-                  <div className="ch-payment-method">
-                    <span className="ch-payment-card-mark">VISA</span>
-                    <span><strong>Visa ending in 4242</strong><small>Default payment method</small></span>
-                    <Icon name="check" size={16} />
-                  </div>
-                  <button className="ch-inline-action" type="button" onClick={() => showNotice('Payment methods are managed securely with your bookings.')}>Manage payments <Icon name="arrow" size={14} /></button>
-                </section>
-
-                <section className="ch-drawer-section" id="drawer-settings" aria-labelledby="ch-drawer-settings-title">
-                  <h3 id="ch-drawer-settings-title">Notification preferences</h3>
-                  <div className="ch-preference-card">
-                    <div><strong>Booking updates by email</strong><span>Appointment and booking updates.</span></div>
-                    <button className={`ch-switch${emailNotifications ? ' is-on' : ''}`} type="button" role="switch" aria-checked={emailNotifications} aria-label="Booking updates by email" onClick={() => setEmailNotifications((enabled) => !enabled)}><span /></button>
-                    <div><strong>Booking updates by SMS</strong><span>Know when your provider is on the way.</span></div>
-                    <button className={`ch-switch${smsNotifications ? ' is-on' : ''}`} type="button" role="switch" aria-checked={smsNotifications} aria-label="Booking updates by SMS" onClick={() => setSmsNotifications((enabled) => !enabled)}><span /></button>
-                  </div>
-                </section>
-
-                <section className="ch-drawer-section" id="drawer-security" aria-labelledby="ch-drawer-security-title">
-                  <h3 id="ch-drawer-security-title">Security</h3>
-                  <p className="ch-security-copy">Your password and account details are protected.</p>
-                  <button className="ch-inline-action" type="button" onClick={() => showNotice('Password changes are handled through the secure account recovery flow.')}>Change password <Icon name="arrow" size={14} /></button>
-                </section>
-              </div>
-            </aside>
-          </div>
-        )}
-
-      <nav className="ch-bottom-nav" aria-label="Quick navigation">
-        <button type="button" onClick={() => scrollToSection('dashboard-top')}><Icon name="home" size={19} /><span>Home</span></button>
-        <button type="button" onClick={() => scrollToSection('upcoming-bookings')}><Icon name="calendar" size={19} /><span>Bookings</span></button>
-          <button className="ch-bottom-book" type="button" onClick={() => scrollToSection('dashboard-top')} aria-label="Book a service"><Icon name="plus" size={21} /><span>Book</span></button>
-        <button type="button" onClick={() => scrollToSection('saved-providers')}><Icon name="heart" size={19} /><span>Saved</span></button>
-          <button type="button" onClick={() => openProfileDrawer()}><Icon name="settings" size={19} /><span>Profile</span></button>
-      </nav>
 
       {notice && (
         <div className="ch-toast" role="status" aria-live="polite">
@@ -707,7 +388,7 @@ export default function CustomerDashboardPage() {
   )
 }
 
-const dashboardStyles = `
+export const dashboardStyles = `
 .app-shell:has(.ch-dashboard) { background: #f8faf8; }
 .app-shell:has(.ch-dashboard) > .site-header { display: none !important; }
 .app-shell:has(.ch-dashboard) > .layout-content {
@@ -717,7 +398,7 @@ const dashboardStyles = `
   padding-inline: 32px;
 }
 .ch-dashboard-header {
-  min-width: 0; height: 76px; margin: 0 0 28px; padding: 0 22px; position: sticky; z-index: 20; top: 0;
+  width: 100%; max-width: 1180px; min-width: 0; height: 76px; margin: 0 auto 28px; padding: 0 22px; position: sticky; z-index: 20; top: 0;
   display: grid; grid-template-columns: 185px minmax(0, 1fr) auto; align-items: center; gap: 20px;
   border: 1px solid #e4ebe2; border-top: 0; border-radius: 0 0 18px 18px; background: rgba(255,255,255,.97);
   box-shadow: 0 4px 16px rgba(28,73,58,.045); backdrop-filter: blur(14px);
@@ -830,7 +511,7 @@ const dashboardStyles = `
   cursor: pointer; transition: background 160ms ease, color 160ms ease, transform 160ms ease;
 }
 .ch-icon-button:hover { background: #eef5eb; color: var(--ch-green); transform: translateY(-1px); }
-.ch-main { width: 100%; min-width: 0; margin: 0 auto; display: flex; flex-direction: column; animation: ch-fade-up 420ms ease both; }
+.ch-main { width: 100%; max-width: 1180px; min-width: 0; margin: 0 auto; display: flex; flex-direction: column; animation: ch-fade-up 420ms ease both; }
 .ch-welcome {
   min-height: 284px; margin-bottom: 20px; padding: 34px clamp(22px, 5vw, 64px);
   position: relative; display: flex; align-items: center; overflow: hidden; isolation: isolate;
@@ -847,6 +528,10 @@ const dashboardStyles = `
 .ch-welcome h1 { margin: 0 0 5px; color: #173a30; font-size: clamp(2rem, 4vw, 3rem); font-weight: 700; letter-spacing: -.055em; line-height: 1.16; }
 .ch-welcome h1 span { display: inline-block; font-size: .88em; animation: ch-wave 2.6s ease-in-out infinite; transform-origin: 70% 70%; }
 .ch-welcome-copy > p { margin: 0; color: #52685a; font-size: .98rem; }
+.ch-welcome-kicker { display: block; margin-bottom: 8px; color: #66836e; font-size: .69rem; font-weight: 800; letter-spacing: .14em; }
+.ch-welcome-actions { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+.ch-welcome-actions button { min-height: 38px; padding: 0 13px; border: 1px solid #cdddcf; border-radius: 999px; background: rgba(255,255,255,.72); color: #315943; font: inherit; font-size: .72rem; font-weight: 750; cursor: pointer; }
+.ch-welcome-actions button:hover { border-color: #98bda0; background: #fff; }
 .ch-welcome-copy > .ch-search-prompt { margin-top: 21px; color: #294536; font-size: .91rem; font-weight: 650; }
 .ch-search {
   width: min(100%, 740px); min-height: 64px; margin-top: 10px; padding: 7px 8px 7px 19px;
@@ -872,7 +557,7 @@ button.ch-quick-stat { cursor: pointer; }
 .ch-quick-stat:hover { transform: translateY(-3px); border-color: #c8ddc8; box-shadow: 0 12px 25px rgba(28,73,58,.08); }
 .ch-quick-stat > span:nth-child(2) { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .ch-quick-stat small { color: #728176; font-size: .59rem; font-weight: 750; letter-spacing: .09em; }
-.ch-quick-stat strong { color: #294536; font-size: 1.2rem; font-weight: 750; letter-spacing: -.035em; }
+.ch-quick-stat strong { color: #294536; font-size: 1.2rem; font-weight: 750, 600; letter-spacing: -.035em; }
 .ch-quick-stat > span > span { overflow: hidden; color: #788579; font-size: .66rem; text-overflow: ellipsis; white-space: nowrap; }
 .ch-quick-stat > svg { flex: 0 0 auto; color: #75917a; }
 .ch-quick-stat-icon { width: 38px; height: 38px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 12px; background: #edf5eb; color: #34794f; }
@@ -949,14 +634,13 @@ button.ch-quick-stat { cursor: pointer; }
 .ch-history-title h3 { margin: 0; color: #2a4736; font-size: .85rem; }
 .ch-history-status { display: inline-flex; align-items: center; gap: 3px; color: #56805d; font-size: .66rem; font-weight: 650; }
 .ch-history-main p { margin: 4px 0 0; color: #768278; font-size: .72rem; }
-.ch-history-main p span { padding: 0 3px; }
 .ch-history-amount { color: #304c39; font-size: .85rem; white-space: nowrap; }
 .ch-history-actions { display: flex; align-items: center; gap: 10px; }
 .ch-history-actions button, .ch-history-actions a { padding: 5px 0; border: 0; background: none; color: #317451; font-size: .69rem; font-weight: 650; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .ch-history-actions button:hover, .ch-history-actions a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ch-provider-scroller { padding: 2px 2px 10px; display: grid; grid-auto-columns: minmax(250px, 1fr); grid-auto-flow: column; gap: 14px; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; scrollbar-color: #cbdcca transparent; scrollbar-width: thin; }
 .ch-provider-card { min-width: 0; min-height: 154px; padding: 15px; position: relative; display: flex; align-items: flex-start; gap: 13px; border: 1px solid #e2eae0; border-radius: 16px; background: var(--ch-paper); box-shadow: 0 5px 16px rgba(28,73,58,.04); scroll-snap-align: start; transition: transform 180ms ease, box-shadow 180ms ease; }
-.ch-provider-card:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(28,73,58,.09); }
+.ch-provider-card:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(28, 73, 58,.09); }
 .ch-provider-photo { width: 66px; height: 66px; flex: 0 0 auto; border: 2px solid #e8efe5; border-radius: 15px; background: #e9eee7; object-fit: cover; }
 .ch-provider-info { min-width: 0; padding-right: 12px; }
 .ch-provider-specialty { color: #748276; font-size: .65rem; }
@@ -1006,6 +690,9 @@ button.ch-quick-stat { cursor: pointer; }
 .ch-form-heading .ch-icon-button { width: 28px; height: 28px; }
 .ch-address-form label { display: grid; gap: 4px; color: #536a59; font-size: .68rem; font-weight: 650; }
 .ch-address-form input { width: 100%; min-height: 36px; padding: 0 9px; border: 1px solid #dce8dd; border-radius: 8px; background: white; color: #304b3a; font-size: .75rem; }
+.ch-address-form select { width: 100%; min-height: 36px; padding: 0 9px; border: 1px solid #dce8dd; border-radius: 8px; background: white; color: #304b3a; font-size: .75rem; }
+.ch-address-form .ch-checkbox-label { display: flex; align-items: center; gap: 7px; }
+.ch-address-form .ch-checkbox-label input { width: 16px; height: 16px; min-height: 16px; accent-color: #287452; }
 .ch-address-form .ch-button { justify-self: start; margin-top: 2px; }
 .ch-summary-card { padding: 22px; display: grid; grid-template-columns: 1.1fr .9fr; gap: 22px; border: 1px solid #e2eae0; border-radius: 17px; background: var(--ch-paper); box-shadow: 0 6px 20px rgba(28,73,58,.04); }
 .ch-summary-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: center; gap: 12px; }
@@ -1065,6 +752,9 @@ button.ch-quick-stat { cursor: pointer; }
 .ch-payment-method strong { color: #3a5543; font-size: .67rem; }
 .ch-payment-method small { color: #829084; font-size: .59rem; }
 .ch-payment-method > svg { color: #42865a; }
+.ch-payment-list { display: grid; }
+.ch-payment-method > button { min-height: 30px; padding: 0 8px; border: 0; border-radius: 7px; background: #eef5eb; color: #397c54; font-size: .64rem; font-weight: 700; cursor: pointer; }
+.ch-payment-method > button:last-child { width: 30px; padding: 0; display: grid; place-items: center; background: transparent; color: #738276; }
 .ch-settings { margin-bottom: 28px; }
 .ch-preference-card { padding: 5px 17px; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 18px; border: 1px solid #e4ebe2; border-radius: 15px; background: var(--ch-paper); }
 .ch-preference-card > div { padding: 12px 0; display: flex; flex-direction: column; gap: 3px; border-bottom: 1px solid #edf0ea; }
@@ -1112,117 +802,6 @@ button.ch-quick-stat { cursor: pointer; }
   .ch-header-profile-trigger .ch-avatar { width: 31px; height: 31px; }
   .ch-header-profile-trigger > svg { width: 13px; }
   .ch-main { animation-duration: 300ms; }
-  .ch-booking-card { padding: 10px; grid-template-columns: 82px minmax(0, 1fr); gap: 11px; border-radius: 15px; }
-  .ch-booking-image { min-height: 112px; max-height: 124px; border-radius: 10px; }
-  .ch-booking-details { padding: 0; }
-  .ch-booking-title-row { display: block; }
-  .ch-booking-title-row h3 { max-width: 100%; margin-top: 3px; font-size: .9rem; }
-  .ch-booking-kicker { font-size: .54rem; }
-  .ch-status { min-height: 22px; margin-top: 6px; padding: 0 7px; font-size: .58rem; }
-  .ch-status > span { width: 5px; height: 5px; }
-  .ch-provider-line { margin-top: 8px; gap: 6px; }
-  .ch-provider-line img { width: 27px; height: 27px; }
-  .ch-provider-line strong { font-size: .67rem; }
-  .ch-provider-line small { font-size: .58rem; }
-  .ch-booking-meta { margin-top: 9px; display: grid; gap: 5px; }
-  .ch-booking-meta span { gap: 5px; font-size: .64rem; }
-  .ch-booking-meta svg { width: 13px; height: 13px; }
-  .ch-booking-progress { margin-top: 9px; }
-  .ch-booking-progress li { gap: 4px; font-size: .49rem; }
-  .ch-booking-progress li:not(:last-child)::after { right: 2px; left: 12px; }
-  .ch-progress-dot { width: 12px; height: 12px; }
-  .ch-booking-actions { grid-column: 1 / -1; margin-top: 12px; gap: 6px; }
-  .ch-button { min-height: 34px; padding: 0 9px; font-size: .66rem !important; }
-  .ch-reschedule { grid-column: 1 / -1; flex-wrap: wrap; font-size: .68rem; }
-  .ch-history-card { padding: 0 12px; }
-  .ch-history-row { min-height: 78px; grid-template-columns: 29px minmax(0, 1fr) auto; gap: 8px; }
-  .ch-timeline-marker { width: 28px; height: 28px; }
-  .ch-timeline-marker svg { width: 14px; height: 14px; }
-  .ch-history-title { gap: 5px; }
-  .ch-history-title h3 { font-size: .75rem; }
-  .ch-history-status { font-size: .58rem; }
-  .ch-history-main p { font-size: .63rem; }
-  .ch-history-amount { font-size: .71rem; }
-  .ch-history-actions { gap: 11px; margin: -9px 0 8px; }
-  .ch-history-actions button, .ch-history-actions a { font-size: .63rem; }
-  .ch-provider-scroller { grid-auto-columns: minmax(250px, 82%); gap: 10px; }
-  .ch-repeat-card { grid-template-columns: 56px minmax(0, 1fr); padding: 9px; }
-  .ch-repeat-card img { width: 56px; height: 56px; }
-  .ch-repeat-card > div strong { font-size: .74rem; }
-  .ch-repeat-card > div span, .ch-repeat-card > a { font-size: .61rem; }
-  .ch-provider-card { min-height: 145px; padding: 12px; }
-  .ch-notification { min-height: 72px; }
-  .ch-recommend-reason { max-width: 120px; font-size: .62rem; text-align: right; }
-  .ch-recommend-grid { grid-template-columns: 1fr; gap: 9px; }
-  .ch-recommend-card { min-height: 90px; }
-  .ch-recommend-card > img { width: 76px; height: 72px; }
-  .ch-recommend-card > span:nth-of-type(1) { gap: 3px; }
-  .ch-profile-fields { gap: 10px; }
-  .ch-preference-card { padding: 3px 12px; }
-  .ch-preference-card > div { padding: 10px 0; }
-  .ch-preference-card strong { font-size: .7rem; }
-  .ch-preference-card span { font-size: .61rem; }
-  .ch-bottom-nav { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); position: fixed; z-index: 15; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: space-around; border-top: 1px solid #e2eae0; background: rgba(255,254,250,.96); box-shadow: 0 -7px 22px rgba(28,73,58,.07); backdrop-filter: blur(14px); }
-  .ch-bottom-nav button { min-width: 48px; min-height: 48px; padding: 3px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; background: transparent; color: #718075; font-size: .57rem; cursor: pointer; }
-  .ch-bottom-nav button:hover { color: var(--ch-green); }
-  .ch-bottom-nav .ch-bottom-book { width: 48px; height: 48px; min-width: 48px; margin-top: -19px; border: 4px solid #f3f6ef; border-radius: 50%; background: var(--ch-green); color: white; box-shadow: 0 4px 12px rgba(24,118,83,.25); }
-  .ch-bottom-nav .ch-bottom-book span { position: absolute; top: 50px; color: #52665a; font-size: .57rem; }
-  .ch-toast { right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); left: 12px; width: auto; max-width: none; font-size: .73rem; }
-}
-@media (min-width: 641px) and (max-width: 1024px) {
-  .app-shell:has(.ch-dashboard) > .layout-content { padding-inline: 24px; }
-  .ch-dashboard-header { grid-template-columns: 150px minmax(180px, 1fr) auto; gap: 10px; padding-inline: 12px; }
-}
-@media (min-width: 641px) and (max-width: 760px) {
-  .ch-dashboard-header { grid-template-columns: 125px minmax(140px, 1fr) auto; gap: 7px; padding-inline: 9px; }
-  .ch-dashboard-brand { font-size: .88rem; }
-  .ch-welcome { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 900px) {
-  .ch-dashboard-header { grid-template-columns: 132px minmax(0, 1fr) auto; gap: 7px; padding-inline: 10px; }
-  .ch-header-nav { gap: 1px; }
-  .ch-header-nav button, .ch-header-nav a { min-height: 36px; padding-inline: 8px; font-size: .68rem; }
-  .ch-dashboard-brand { font-size: .92rem; }
-  .ch-dashboard-header-actions { gap: 0; }
-  .ch-header-profile-trigger { gap: 5px; padding-right: 5px; }
-}
-@media (max-width: 640px) {
-  .app-shell:has(.ch-dashboard) > .layout-content { padding-inline: 16px; }
-  .ch-dashboard { min-height: auto; padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
-  .ch-dashboard-header { width: calc(100% + 32px); height: 66px; min-height: 66px; margin: 0 -16px 16px; padding: 7px 14px; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1fr; gap: 8px; border-radius: 0 0 15px 15px; }
-  .ch-dashboard-brand { gap: 7px; font-size: 1rem; }
-  .ch-dashboard-brand svg { width: 27px; height: 27px; }
-  .ch-header-nav { display: none; }
-  .ch-dashboard-header-actions { gap: 2px; }
-  .ch-header-notifications { width: 36px; height: 36px; }
-  .ch-header-profile-trigger { min-height: 38px; padding: 2px 4px; gap: 3px; }
-  .ch-header-profile-trigger .ch-avatar { width: 31px; height: 31px; }
-  .ch-header-profile-trigger > svg { width: 13px; }
-  .ch-header-profile-name { display: none; }
-  .ch-notifications-popover { width: min(350px, calc(100vw - 32px)); right: -70px; }
-  .ch-welcome { min-height: 0; margin-bottom: 14px; padding: 27px 19px 21px; border-radius: 20px; }
-  .ch-welcome h1 { max-width: 310px; margin-top: 0; font-size: clamp(1.7rem, 7vw, 2.2rem); }
-  .ch-welcome-copy > p { max-width: 290px; font-size: .84rem; }
-  .ch-welcome-copy > .ch-search-prompt { margin-top: 18px; font-size: .82rem; }
-  .ch-search { min-height: 54px; margin-top: 8px; padding: 5px 6px 5px 12px; gap: 8px; border-radius: 13px; }
-  .ch-search input { height: 40px; font-size: .78rem; }
-  .ch-search > button { width: 40px; height: 40px; }
-  .ch-quick-links { gap: 6px; }
-  .ch-quick-links > span { display: none; }
-  .ch-quick-links a { padding: 5px 8px; font-size: .65rem; }
-  .ch-quick-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-bottom: 26px; }
-  .ch-quick-stat { min-height: 96px; padding: 11px 9px; gap: 8px; border-radius: 15px; }
-  .ch-quick-stat-icon { width: 32px; height: 32px; border-radius: 10px; }
-  .ch-quick-stat-icon svg { width: 16px; height: 16px; }
-  .ch-quick-stat small { font-size: .48rem; letter-spacing: .06em; }
-  .ch-quick-stat strong { font-size: 1.03rem; }
-  .ch-quick-stat > span > span { font-size: .57rem; }
-  .ch-quick-stat > svg { width: 13px; }
-  .ch-section { margin-bottom: 24px; scroll-margin-top: 80px; }
-  .ch-section-heading { margin-bottom: 13px; align-items: flex-end; }
-  .ch-section-heading h2 { font-size: 1.26rem; }
-  .ch-eyebrow { font-size: .58rem; }
-  .ch-text-link { font-size: .72rem; }
   .ch-booking-card { padding: 10px; grid-template-columns: 82px minmax(0, 1fr); gap: 11px; border-radius: 15px; }
   .ch-booking-image { min-height: 112px; max-height: 124px; border-radius: 10px; }
   .ch-booking-details { padding: 0; }

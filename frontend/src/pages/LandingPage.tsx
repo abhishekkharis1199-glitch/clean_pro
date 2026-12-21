@@ -1,9 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { allHomeServices, featuredServices } from '../data/serviceCatalog'
-
-const visibleServices = featuredServices.slice(0, 5)
-const moreServices = allHomeServices.slice(visibleServices.length)
+import { fetchCatalogServices, type CatalogService } from '../services/catalogApi'
 
 const benefits = [
   { label: 'Trusted Professionals', icon: 'shield' },
@@ -45,6 +42,28 @@ function CategoryIcon({ name }: { name: string }) {
 
 export default function LandingPage() {
   const [showAdditionalServices, setShowAdditionalServices] = useState(false)
+  const [catalogServices, setCatalogServices] = useState<CatalogService[]>([])
+
+  useEffect(() => {
+    const loadServices = async (location?: string) => {
+      try {
+        setCatalogServices(await fetchCatalogServices(location))
+      } catch {
+        setCatalogServices([])
+      }
+    }
+
+    const location = localStorage.getItem('cleanpro_location') || undefined
+    loadServices(location)
+    const handleLocationChange = (event: Event) => {
+      loadServices((event as CustomEvent<string>).detail)
+    }
+    window.addEventListener('cleanpro-location-changed', handleLocationChange)
+    return () => window.removeEventListener('cleanpro-location-changed', handleLocationChange)
+  }, [])
+
+  const visibleServices = catalogServices.slice(0, 5)
+  const additionalServices = catalogServices.slice(5)
 
   return (
     <div className="landing-page">
@@ -75,17 +94,21 @@ export default function LandingPage() {
         <section className="services-section" id="services" aria-labelledby="services-title">
           <div className="services-section-header">
             <h2 id="services-title">Our Services</h2>
-            <button
-              className="services-see-all"
-              type="button"
-              aria-expanded={showAdditionalServices}
-              aria-controls="additional-services"
-              onClick={() => setShowAdditionalServices((show) => !show)}
-            >
-              {showAdditionalServices ? 'Show Less' : 'See All'}
-            </button>
+            {catalogServices.length > 0 && (
+              <button
+                className="services-see-all"
+                type="button"
+                aria-expanded={showAdditionalServices}
+                aria-controls="additional-services"
+                onClick={() => setShowAdditionalServices((show) => !show)}
+              >
+                {showAdditionalServices ? 'Show Less' : 'See All'}
+              </button>
+            )}
           </div>
-          <div className="service-categories" aria-label="Featured home services">
+          {catalogServices.length > 0 ? (
+            <>
+          <div className="service-categories" aria-label="Available home services">
             {visibleServices.map((category) => (
               <Link
                 className="service-category"
@@ -104,34 +127,38 @@ export default function LandingPage() {
               </Link>
             ))}
           </div>
-          <div
-            className="additional-services"
-            id="additional-services"
-            hidden={!showAdditionalServices}
-          >
-            {moreServices.map((service) => (
-              <Link
-                className="service-category"
-                key={service.value}
-                to="/register"
-                state={{ selectedService: service.value, selectedServiceName: service.name }}
-              >
-                <img
-                  className="category-photo"
-                  src={service.image}
-                  alt={service.alt}
-                  loading="lazy"
-                />
-                <span className="service-card-content">
-                  <strong className="service-card-title">{service.name}</strong>
-                  <span className="service-card-description">{service.description}</span>
-                  <span className="service-card-footer">
-                    <span><small>Starting from</small><strong>{service.rate}</strong></span>
+          {additionalServices.length > 0 && (
+            <div
+              className="additional-services"
+              id="additional-services"
+              hidden={!showAdditionalServices}
+            >
+              {additionalServices.map((service) => (
+                <Link
+                  className="service-category"
+                  key={service.value}
+                  to="/register"
+                  state={{ selectedService: service.value, selectedServiceName: service.name }}
+                >
+                  <img className="category-photo" src={service.image} alt={service.alt} loading="lazy" />
+                  <span className="service-card-content">
+                    <strong className="service-card-title">{service.name}</strong>
+                    <span className="service-card-description">{service.description}</span>
+                    <span className="service-card-footer">
+                      <span><small>Starting from</small><strong>{service.rate}</strong></span>
+                    </span>
                   </span>
-                </span>
-              </Link>
-            ))}
-          </div>
+                </Link>
+              ))}
+            </div>
+          )}
+            </>
+          ) : (
+            <div className="no-services-message">
+              <h3>Sorry, we are not available in this location yet.</h3>
+              <p>Try another city, area, or PIN code.</p>
+            </div>
+          )}
         </section>
 
         <section className="service-benefits" aria-label="Why book with CleanHome">

@@ -106,6 +106,49 @@ export async function declineRequest(req, res, next) {
   } catch (error) { next(error) }
 }
 
+export async function sendQuote(req, res, next) {
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const booking = await client.query(
+      `SELECT id,scheduled_start,scheduled_end
+       FROM cleanpro.bookings
+       WHERE id=$1 AND provider_profile_id=$2 AND booking_status='requested'
+       FOR UPDATE`,
+      [req.params.bookingId, req.provider.id],
+    )
+    if (booking.rowCount === 0) {
+      await client.query('ROLLBACK')
+      return res.status(404).json({ message: 'Pending quote request not found' })
+    }
+    const body = req.validatedBody
+    const scheduledStart = body.scheduledStart || booking.rows[0].scheduled_start
+    const scheduledEnd = body.scheduledEnd || booking.rows[0].scheduled_end
+
+    await client.query(
+      `UPDATE cleanpro.bookings
+       SET gross_amount=$1,provider_payout=$1,customer_note=coalesce(customer_note,''),
+           scheduled_start=$2,scheduled_end=$3,updated_at=now()
+       WHERE id=$4`,
+      [body.amount, scheduledStart, scheduledEnd, req.params.bookingId],
+    )
+    await client.query(
+      `INSERT INTO cleanpro.provider_quotes
+       (booking_id,provider_profile_id,customer_id,status,quoted_amount,quote_note,valid_until,quoted_at)
+       SELECT b.id,b.provider_profile_id,b.customer_id,'quoted',$1,$2,$3,now()
+       FROM cleanpro.bookings b WHERE b.id=$4
+       ON CONFLICT (booking_id) DO UPDATE SET status='quoted',
+         quoted_amount=$1,quote_note=$2,valid_until=$3,quoted_at=now(),updated_at=now()`,
+      [body.amount, body.note, body.validUntil || null, req.params.bookingId],
+    )
+    await client.query('COMMIT')
+    res.json({ message: 'Quote sent to the customer', amount: body.amount })
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {})
+    next(error)
+  } finally { client.release() }
+}
+
 export async function jobs(req, res, next) {
   try {
     const status = req.query.status
@@ -175,7 +218,12 @@ export async function updateJobStatus(req, res, next) {
 export async function services(req, res, next) {
   try {
     const result = await pool.query(`SELECT sc.id AS service_catalog_id, sc.name, sc.slug,
-      ps.id AS provider_service_id, ps.is_active, ps.starting_price, ps.quote_required
+      ps.id AS provider_service_id, ps.is_active, ps.starting_price, ps.quote_required,
+      ps.cleaning_1_bhk_price, ps.cleaning_2_bhk_price,
+      ps.cleaning_3_bhk_price, ps.cleaning_sqft_price, ps.cleaning_duties,
+      ps.cleaning_1_bhk_sqft, ps.cleaning_1_bhk_extra_per_sqft,
+      ps.cleaning_2_bhk_sqft, ps.cleaning_2_bhk_extra_per_sqft,
+      ps.cleaning_3_bhk_sqft, ps.cleaning_3_bhk_extra_per_sqft
       FROM cleanpro.service_catalog sc
       LEFT JOIN cleanpro.provider_services ps
         ON ps.service_catalog_id=sc.id AND ps.provider_profile_id=$1
@@ -188,6 +236,17 @@ export async function services(req, res, next) {
       isActive: Boolean(row.is_active),
       startingPrice: numberOrZero(row.starting_price),
       quoteRequired: Boolean(row.quote_required),
+      cleaning1BhkPrice: numberOrZero(row.cleaning_1_bhk_price),
+      cleaning2BhkPrice: numberOrZero(row.cleaning_2_bhk_price),
+      cleaning3BhkPrice: numberOrZero(row.cleaning_3_bhk_price),
+      cleaningSqftPrice: numberOrZero(row.cleaning_sqft_price),
+      cleaningDuties: Array.isArray(row.cleaning_duties) ? row.cleaning_duties : [],
+      cleaning1BhkSqft: Number(row.cleaning_1_bhk_sqft || 550),
+      cleaning1BhkExtraPerSqft: numberOrZero(row.cleaning_1_bhk_extra_per_sqft),
+      cleaning2BhkSqft: Number(row.cleaning_2_bhk_sqft || 800),
+      cleaning2BhkExtraPerSqft: numberOrZero(row.cleaning_2_bhk_extra_per_sqft),
+      cleaning3BhkSqft: Number(row.cleaning_3_bhk_sqft || 1300),
+      cleaning3BhkExtraPerSqft: numberOrZero(row.cleaning_3_bhk_extra_per_sqft),
     })) })
   } catch (error) { next(error) }
 }
@@ -199,11 +258,27 @@ export async function updateServices(req, res, next) {
 
     for (const service of req.validatedBody.services) {
       await client.query(`INSERT INTO cleanpro.provider_services
-        (provider_profile_id, service_catalog_id, is_active, starting_price, quote_required)
-        VALUES ($1,$2,$3,$4,$5)
+        (provider_profile_id, service_catalog_id, is_active, starting_price, quote_required,
+         cleaning_1_bhk_price, cleaning_2_bhk_price, cleaning_3_bhk_price, cleaning_sqft_price,
+         cleaning_duties, cleaning_1_bhk_sqft, cleaning_1_bhk_extra_per_sqft,
+         cleaning_2_bhk_sqft, cleaning_2_bhk_extra_per_sqft,
+         cleaning_3_bhk_sqft, cleaning_3_bhk_extra_per_sqft)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14,$15,$16)
         ON CONFLICT (provider_profile_id, service_catalog_id)
-        DO UPDATE SET is_active=$3, starting_price=$4, quote_required=$5, updated_at=now()`,
-        [req.provider.id, service.serviceCatalogId, service.isActive, service.startingPrice, service.quoteRequired])
+        DO UPDATE SET is_active=$3, starting_price=$4, quote_required=$5,
+          cleaning_1_bhk_price=$6, cleaning_2_bhk_price=$7,
+          cleaning_3_bhk_price=$8, cleaning_sqft_price=$9,
+          cleaning_duties=$10::jsonb,
+          cleaning_1_bhk_sqft=$11, cleaning_1_bhk_extra_per_sqft=$12,
+          cleaning_2_bhk_sqft=$13, cleaning_2_bhk_extra_per_sqft=$14,
+          cleaning_3_bhk_sqft=$15, cleaning_3_bhk_extra_per_sqft=$16,
+          updated_at=now()`,
+        [req.provider.id, service.serviceCatalogId, service.isActive, service.startingPrice, service.quoteRequired,
+          service.cleaning1BhkPrice, service.cleaning2BhkPrice, service.cleaning3BhkPrice, service.cleaningSqftPrice,
+          JSON.stringify(service.cleaningDuties || []),
+          service.cleaning1BhkSqft, service.cleaning1BhkExtraPerSqft,
+          service.cleaning2BhkSqft, service.cleaning2BhkExtraPerSqft,
+          service.cleaning3BhkSqft, service.cleaning3BhkExtraPerSqft])
     }
 
     await client.query('COMMIT')
@@ -212,6 +287,31 @@ export async function updateServices(req, res, next) {
     await client.query('ROLLBACK').catch(() => {})
     next(error)
   } finally { client.release() }
+}
+
+export async function availability(req, res, next) {
+  try {
+    const [availabilityResult, daysResult] = await Promise.all([
+      pool.query(`SELECT is_accepting_bookings, work_start_time, work_end_time, timezone
+                  FROM cleanpro.provider_availability
+                  WHERE provider_profile_id=$1`, [req.provider.id]),
+      pool.query(`SELECT day_of_week FROM cleanpro.provider_working_days
+                  WHERE provider_profile_id=$1 ORDER BY day_of_week`, [req.provider.id]),
+    ])
+
+    const row = availabilityResult.rows[0]
+    res.json({
+      availability: {
+        isAcceptingBookings: row?.is_accepting_bookings ?? req.provider.accepting_new_bookings,
+        workStartTime: row?.work_start_time ? String(row.work_start_time).slice(0, 5) : '09:00',
+        workEndTime: row?.work_end_time ? String(row.work_end_time).slice(0, 5) : '18:00',
+        timezone: row?.timezone || 'Asia/Kolkata',
+        baseLocation: req.provider.base_location || '',
+        serviceRadiusKm: req.provider.service_radius_km || 10,
+        workingDays: daysResult.rows.map((day) => Number(day.day_of_week)),
+      },
+    })
+  } catch (error) { next(error) }
 }
 
 export async function updateAvailability(req, res, next) {

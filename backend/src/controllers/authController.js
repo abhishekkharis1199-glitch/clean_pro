@@ -15,6 +15,7 @@ function publicUser(row) {
     firstName: row.first_name,
     lastName: row.last_name,
     email: row.email,
+    phone: row.phone_e164 || null,
     role: row.role,
   }
 }
@@ -91,6 +92,22 @@ export async function signup(req, res, next) {
       )
     }
 
+    if (role === 'customer') {
+      await client.query(
+        `INSERT INTO cleanpro.customer_addresses
+         (user_id, label, address_line, address_line_two, city, state, postal_code, country, is_default)
+         VALUES ($1, 'Home', 'Green Valley Apartments', 'Flat 402, 12th Main',
+                 'Bengaluru', 'Karnataka', '560001', 'India', TRUE)`,
+        [user.id],
+      )
+      await client.query(
+        `INSERT INTO cleanpro.customer_payment_methods
+         (user_id, card_brand, cardholder_name, last_four, expiry_month, expiry_year, is_default)
+         VALUES ($1, 'Visa', $2, '4242', 12, 2029, TRUE)`,
+        [user.id, `${firstName} ${lastName}`.trim()],
+      )
+    }
+
     const accessToken = createAccessToken(user)
     const refreshToken = createRefreshToken()
 
@@ -127,7 +144,7 @@ export async function login(req, res, next) {
     const { email, password } = req.validatedBody
 
     const result = await pool.query(
-      `SELECT id, first_name, last_name, email, password_hash, role, is_active
+      `SELECT id, first_name, last_name, email, phone_e164, password_hash, role, is_active
        FROM cleanpro.users
        WHERE email = $1`,
       [email],
@@ -182,7 +199,7 @@ export async function refresh(req, res, next) {
 
     const result = await pool.query(
       `SELECT s.id AS session_id, s.user_id, s.expires_at,
-              u.first_name, u.last_name, u.email, u.role, u.is_active
+              u.first_name, u.last_name, u.email, u.phone_e164, u.role, u.is_active
        FROM cleanpro.refresh_sessions s
        JOIN cleanpro.users u ON u.id = s.user_id
        WHERE s.token_hash = $1
@@ -212,6 +229,7 @@ export async function refresh(req, res, next) {
       first_name: session.first_name,
       last_name: session.last_name,
       email: session.email,
+      phone_e164: session.phone_e164,
     }
 
     const newRefreshToken = createRefreshToken()
@@ -255,7 +273,7 @@ export async function logout(req, res, next) {
 export async function me(req, res, next) {
   try {
     const result = await pool.query(
-      `SELECT id, first_name, last_name, email, role
+      `SELECT id, first_name, last_name, email, phone_e164, role
        FROM cleanpro.users
        WHERE id = $1 AND is_active = TRUE`,
       [req.user.id],
@@ -313,7 +331,7 @@ export async function loginOtp(req, res, next) {
 
     const challenge = await pool.query(
       `SELECT vc.id, vc.user_id, vc.attempt_count,
-              u.first_name, u.last_name, u.email, u.role, u.is_active
+              u.first_name, u.last_name, u.email, u.phone_e164, u.role, u.is_active
        FROM cleanpro.verification_challenges vc
        JOIN cleanpro.users u ON u.id = vc.user_id
        WHERE vc.destination = $1

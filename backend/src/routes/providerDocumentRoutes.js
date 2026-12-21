@@ -40,7 +40,7 @@ const upload = multer({
 })
 
 providerDocumentRoutes.post(
-  '/documents',
+  '/',
   requireAuth,
   requireProvider,
   upload.fields([

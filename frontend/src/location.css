@@ -14,5 +14,34 @@
 .location-suggestions button:hover,.header-location-suggestions button:hover{background:#edf4ed}
 .location-suggestions small,.header-location-suggestions small{color:#668b70;font-weight:750}
 .header-location-suggestions{position:static;margin-top:6px;box-shadow:none}
+.header-location-dropdown{width:min(360px,calc(100vw - 32px));position:absolute;z-index:30;top:calc(100% + 12px);right:0;padding:14px;border:1px solid #dce9df;border-radius:16px;background:#fffefa;box-shadow:0 16px 36px rgba(28,73,58,.18)}
+.header-location-dropdown .header-current-location{width:100%;min-height:46px;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px;border:1px solid #dce8dd;border-radius:10px;background:#fff;color:#187653;font:inherit;font-weight:750;cursor:pointer}
+.header-location-dropdown .header-current-location svg{width:20px;height:20px}
+.header-location-dropdown .header-current-location:disabled{opacity:.65;cursor:wait}
+.header-location-dropdown .header-location-search{position:static;width:100%;padding:0;border:0;box-shadow:none;background:transparent}
+.header-location-dropdown .header-location-search>div{grid-template-columns:minmax(0,1fr) auto}
+.header-location-error{display:block;margin:0 0 8px;color:#a44c43;font-size:.78rem}
+.authenticated-header-actions{display:flex;align-items:center;gap:10px}
+.header-notifications-area,.header-profile-area{position:relative}
+.header-notification-button,.header-profile-trigger{height:42px;border:0;border-radius:11px;background:#fff;color:#344a40;cursor:pointer}
+.header-notification-button{width:42px;position:relative;display:grid;place-items:center;border:1px solid #e1e8df}
+.header-notification-button svg{width:20px;height:20px}
+.header-notification-button>span{min-width:18px;height:18px;position:absolute;top:-5px;right:-5px;display:grid;place-items:center;border:2px solid #fff;border-radius:999px;background:#e36d5a;color:#fff;font-size:.62rem;font-weight:800}
+.header-profile-trigger{min-width:118px;padding:0 8px;display:flex;align-items:center;gap:7px;font:inherit}
+.header-profile-trigger>svg{width:14px;height:14px}
+.header-profile-avatar{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:50%;background:#dfeadf;color:#187653;font-weight:850}
+.header-profile-name{max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.78rem;font-weight:750}
+.header-notifications-popover,.header-profile-dropdown{width:280px;position:absolute;z-index:40;top:calc(100% + 10px);right:0;border:1px solid #dde7dd;border-radius:14px;background:#fffefa;box-shadow:0 16px 36px rgba(28,73,58,.16);overflow:hidden}
+.header-notifications-heading{min-height:48px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #edf1ea}
+.header-notifications-heading button{border:0;background:transparent;color:#187653;font:inherit;font-size:.72rem;font-weight:750;cursor:pointer}
+.header-notification-row{padding:12px 14px;display:grid;gap:3px;border-bottom:1px solid #edf1ea;font-size:.78rem}
+.header-notification-row small{color:#718076}
+.header-profile-summary{padding:14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #edf1ea}
+.header-profile-summary>span:last-child{min-width:0;display:grid}
+.header-profile-summary strong{font-size:.82rem}
+.header-profile-summary small{overflow:hidden;text-overflow:ellipsis;color:#718076;font-size:.72rem}
+.header-profile-dropdown>a,.header-profile-dropdown>button,.header-profile-logout{width:100%;min-height:42px;padding:0 14px;display:flex;align-items:center;border:0;border-bottom:1px solid #f1f3ee;background:transparent;color:#344a40;text-decoration:none;font:inherit;font-size:.78rem;cursor:pointer;text-align:left}
+.header-profile-dropdown>a:hover,.header-profile-dropdown>button:hover,.header-profile-logout:hover{background:#f2f6ef;color:#187653}
+.header-profile-logout{border-bottom:0;color:#a44c43}
 .no-services-message,.customer-home-no-services{min-height:180px;display:grid;place-content:center;text-align:center;border:1px dashed #bdcbbd;border-radius:18px;background:#f8faf5;color:#52685a;padding:28px}.no-services-message h3,.customer-home-no-services h3{margin:0 0 8px;color:#173a30;font-size:1.25rem}.no-services-message p,.customer-home-no-services p{margin:0}
 @media(max-width:560px){.location-modal{padding:32px 20px 22px}.location-modal-form{grid-template-columns:20px minmax(0,1fr)}.location-modal-form button{grid-column:1/-1}}

@@ -157,6 +157,10 @@ export default function ProviderSignupPage() {
       setError('Upload a KYC document to submit your application.')
       return
     }
+    if (!profilePhoto) {
+      setError('Upload a profile photo to submit your application.')
+      return
+    }
 
     const nameParts = fullName.trim().split(/\s+/)
     const firstName = nameParts.shift() || ''
@@ -222,7 +226,6 @@ export default function ProviderSignupPage() {
                 <span>Service category</span>
                 <strong>{isCustomCategory ? customCategory : serviceCategoryLabels[category]}</strong>
               </div>
-              <p className="demo-disclaimer">Demo only: your information and document remain in this browser and were not sent to a server.</p>
               <Link className="primary-btn wizard-next success-home-link" to="/">Back to CleanPro <span aria-hidden="true">→</span></Link>
             </div>
           ) : (
@@ -366,7 +369,7 @@ export default function ProviderSignupPage() {
               <div className="wizard-title">
                 <span>STEP 3 OF 3</span>
                 <h2>Verify your profile</h2>
-                <p>Upload an identity or business document. Your profile photo is optional.</p>
+                <p>Upload an identity or business document and a profile photo.</p>
               </div>
               <div className="upload-stack">
                 <label
@@ -408,7 +411,7 @@ export default function ProviderSignupPage() {
                   <input type="file" accept="image/*" onChange={handlePhotoChange} />
                   <span className="upload-icon" aria-hidden="true">＋</span>
                   <strong>{profilePhoto ? profilePhoto.name : 'Add a profile photo'}</strong>
-                  <span>{profilePhoto ? 'Photo selected' : 'Optional · Helps customers recognize you · Max 5 MB'}</span>
+                  <span>{profilePhoto ? 'Photo selected' : 'Required · Helps customers recognize you · Max 5 MB'}</span>
                   <span className="upload-browse">{profilePhoto ? 'Choose a different photo' : 'Choose photo'}</span>
                 </label>
               </div>

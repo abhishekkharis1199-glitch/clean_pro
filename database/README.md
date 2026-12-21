@@ -17,6 +17,10 @@ verification challenge, and refresh-session tables. Provider document contents
 belong in private file storage; only their storage keys and metadata are kept
 in PostgreSQL.
 
+Apply `007_customer_addresses_payments.sql` to add customer addresses and masked
+payment methods. The migration seeds one demo address and one masked demo card
+for each existing customer account.
+
 Security notes:
 
 - Store only a password hash produced by a password-hashing algorithm such as

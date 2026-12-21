@@ -20,6 +20,8 @@ import {
   updateJobStatus,
   payout,
   updatePayout,
+  availability,
+  sendQuote,
 } from '../controllers/providerController.js'
 
 export const providerRoutes = Router()
@@ -40,6 +42,13 @@ providerRoutes.get('/dashboard', dashboard)
 providerRoutes.get('/requests', requests)
 providerRoutes.post('/requests/:bookingId/accept', acceptRequest)
 providerRoutes.post('/requests/:bookingId/decline', declineRequest)
+providerRoutes.post('/requests/:bookingId/quote', validate(z.object({
+  amount: z.coerce.number().min(1),
+  note: z.string().trim().min(1).max(1000),
+  validUntil: z.string().datetime().optional(),
+  scheduledStart: z.string().datetime().optional(),
+  scheduledEnd: z.string().datetime().optional(),
+})), sendQuote)
 providerRoutes.get('/jobs', jobs)
 
 providerRoutes.patch('/jobs/:bookingId/status', validate(z.object({
@@ -54,9 +63,21 @@ providerRoutes.put('/services', validate(z.object({
     isActive: z.boolean(),
     startingPrice: z.coerce.number().min(0),
     quoteRequired: z.boolean().default(false),
+    cleaning1BhkPrice: z.coerce.number().min(0).default(0),
+    cleaning2BhkPrice: z.coerce.number().min(0).default(0),
+    cleaning3BhkPrice: z.coerce.number().min(0).default(0),
+    cleaningSqftPrice: z.coerce.number().min(0).default(0),
+    cleaningDuties: z.array(z.string().trim().min(1)).default([]),
+    cleaning1BhkSqft: z.coerce.number().int().min(1).default(550),
+    cleaning1BhkExtraPerSqft: z.coerce.number().min(0).default(5),
+    cleaning2BhkSqft: z.coerce.number().int().min(1).default(800),
+    cleaning2BhkExtraPerSqft: z.coerce.number().min(0).default(5),
+    cleaning3BhkSqft: z.coerce.number().int().min(1).default(1300),
+    cleaning3BhkExtraPerSqft: z.coerce.number().min(0).default(5),
   })).min(1),
 })), updateServices)
 
+providerRoutes.get('/availability', availability)
 providerRoutes.put('/availability', validate(z.object({
   isAcceptingBookings: z.boolean(),
   workStartTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),

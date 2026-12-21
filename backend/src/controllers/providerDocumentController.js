@@ -9,6 +9,9 @@ export async function uploadProviderDocuments(req, res, next) {
     if (!kycDocument) {
       return res.status(400).json({ message: 'A KYC document is required' })
     }
+    if (!profilePhoto) {
+      return res.status(400).json({ message: 'A profile photo is required' })
+    }
 
     const providerProfileId = req.provider.id
 
